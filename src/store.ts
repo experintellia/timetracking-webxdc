@@ -1,6 +1,5 @@
-import { Duration } from "luxon";
 import { create } from "zustand";
-import { getEntriesInTimeframeCutToIt, getMonthsOfEntry } from "./entryMaths";
+import { getMonthsOfEntry } from "./entryMaths";
 import {
   connect,
   cleanLabel,
@@ -52,12 +51,8 @@ interface Store {
   entries: TaskEntry[];
   /** the timer that is running */
   running?: TaskEntry;
-  /** open entries by start time: the running one and those that were never stopped */
-  openEntries: TaskEntry[];
-  /** The time that counts, without breaks. Shared time counts once, so an entry
-   * can be shorter here than in `entries`, or have several parts. */
-  trackedEntries: TaskEntry[];
-  /** the same time up to now, including the running timer */
+  /** The time that counts up to now, without breaks. Shared time counts once, so
+   * an entry can be shorter here than in `entries`, or have several parts. */
   work: Work[];
   /** hours per month by project, "" is for everything */
   goals: Map<string, number>;
@@ -73,21 +68,14 @@ interface Store {
   unnamedSince?: number;
 
   setPerson(id: string): void;
-  /** returns an array of how much time was spend on what labels since the specified timestamp */
-  getTimeSpendByLabel(
-    startTS: number,
-    endTS?: number,
-  ): { label: string; timeSpend: Duration }[];
 }
 
-export const useStore = create<Store>((set, get) => ({
+export const useStore = create<Store>((set) => ({
   documentTitle: "",
   people: [],
   person: "",
   isMe: true,
   entries: [],
-  openEntries: [],
-  trackedEntries: [],
   work: [],
   goals: new Map(),
   issues: [],
@@ -97,22 +85,6 @@ export const useStore = create<Store>((set, get) => ({
   setPerson(person) {
     set({ person });
     refresh();
-  },
-  getTimeSpendByLabel(startTS, endTS = Date.now()) {
-    // make sure to also include entries that are at the edge of the start/end
-    const entries = getEntriesInTimeframeCutToIt(
-      get().trackedEntries,
-      startTS,
-      endTS,
-    );
-    const data = new Map<string, number>();
-    for (const { label, duration } of entries) {
-      if (duration) data.set(label, (data.get(label) ?? 0) + duration);
-    }
-    return [...data].map(([label, ms]) => ({
-      label,
-      timeSpend: Duration.fromMillis(ms),
-    }));
   },
 }));
 
@@ -135,13 +107,10 @@ export function viewOf(tracker: Tracker, person: string, now: number) {
   const byId = new Map(entries.map((e) => [e.id, e]));
   const running = byId.get(tracker.running(person, now)?.id ?? "");
 
-  const trackedEntries = countOnce(tracker.spans(person, now)).flatMap(
-    ({ id, start, end }): TaskEntry[] => {
+  const work = countOnce(tracker.spans(person, now)).flatMap(
+    ({ id, start, end }): Work[] => {
       const { label, is_break } = byId.get(id)!;
-      if (is_break) return [];
-      return id === running?.id && end === now
-        ? [{ id, label, start }]
-        : [{ id, label, start, end, duration: end - start }];
+      return is_break ? [] : [{ id, label, start, end }];
     },
   );
 
@@ -160,14 +129,7 @@ export function viewOf(tracker: Tracker, person: string, now: number) {
   return {
     entries,
     running,
-    openEntries: entries.filter((e) => e.end === undefined && !e.deleted),
-    trackedEntries,
-    work: trackedEntries.map(({ id, label, start, end = now }) => ({
-      id,
-      label,
-      start,
-      end,
-    })),
+    work,
     goals: tracker.goals(person),
     issues: tracker.issues(person, now),
     labels: [...labels]

@@ -41,43 +41,6 @@ export function getEntriesTouchingTimeframe(
   return entries.filter((entry) => isEntryTouchingTimeframe(entry, start, end));
 }
 
-/** get a list of entries that are in a timeframe, but they are cut to fit the timeframe,
- * so don't edit them from there or anything like that
- * (because they might not exist like that, always fetch the real events via their id)
- * items that are still runing are also caped to the end */
-export function getEntriesInTimeframeCutToIt(
-  entries: TaskEntry[],
-  start: number,
-  end: number,
-) {
-  const inFrame = getEntriesTouchingTimeframe(entries, start, end);
-  const inFrameCloned: TaskEntry[] = JSON.parse(JSON.stringify(inFrame));
-  // find entries that are at border and modify them (clone them first not modify the original one)
-  for (const entry of inFrameCloned) {
-    if (
-      !entry.end ||
-      inRange(entry.start, start, end) !== inRange(entry.end, start, end) ||
-      inRange(start, entry.start, entry.end) ||
-      inRange(end, entry.start, entry.end)
-    ) {
-      if (entry.start < start) {
-        entry.start = start;
-      }
-      if (entry.end) {
-        if (entry.end > end) {
-          entry.end = end;
-        }
-      } else {
-        entry.end = end;
-      }
-      // don't forget to recalc duration
-      entry.duration = entry.end - entry.start;
-    }
-  }
-  // return the modfied entries
-  return inFrameCloned;
-}
-
 export function getMonthsOfEntry(
   entry: TaskEntry,
 ): { month: number; year: number }[] {

@@ -1,6 +1,5 @@
 import { test, expect } from "vitest";
 import {
-  getEntriesInTimeframeCutToIt,
   getEntriesTouchingTimeframe,
   isEntryTouchingTimeframe,
 } from "./entryMaths";
@@ -76,23 +75,6 @@ test("getEntriesTouchingTimeframe", () => {
   ]);
 });
 
-test("getEntriesInTimeframeCutToIt", () => {
-  expect(getEntriesInTimeframeCutToIt(entries, 6_000, 18_000)).toStrictEqual([
-    { ...entries[0], start: 6_000, duration: 4_000 },
-    entries[1],
-    { ...entries[2], end: 18_000, duration: 1_000 },
-  ]);
-  expect(getEntriesInTimeframeCutToIt(entries, 6_000, 30_000)).toStrictEqual([
-    { ...entries[0], start: 6_000, duration: 4_000 },
-    entries[1],
-    entries[2],
-  ]);
-  expect(getEntriesInTimeframeCutToIt(entries, 6_500, 11_500)).toStrictEqual([
-    { ...entries[0], start: 6_500, duration: 3_500 },
-    { ...entries[1], end: 11_500, duration: 500 },
-  ]);
-});
-
 // start and end outside
 const entries2 = [
   {
@@ -109,12 +91,6 @@ test("getEntriesTouchingTimeframe start and end outside", () => {
     entries2[0],
   ]);
 });
-test("getEntriesInTimeframeCutToIt start and end outside", () => {
-  expect(getEntriesInTimeframeCutToIt(entries2, 40_000, 45_000)).toStrictEqual([
-    { ...entries2[0], start: 40_000, end: 45_000, duration: 5_000 },
-  ]);
-});
-
 test("getEntriesTouchingTimeframe start outside, no end", () => {
   const entries2: TaskEntry[] = [
     {

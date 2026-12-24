@@ -6,7 +6,7 @@ import { deliver, device, HOUR, idOf, MINUTE, T0 } from "./core/test/helpers";
 (globalThis as any).localStorage ??= { getItem: () => null };
 const { viewOf } = await import("./store");
 
-test("the running timer stays open and shared time counts once", () => {
+test("time counts up to now and shared time counts once", () => {
   const t = device("a");
   t.add({ label: "long", start: T0, end: T0 + 2 * HOUR, isBreak: false }, T0);
   t.add(
@@ -18,11 +18,10 @@ test("the running timer stays open and shared time counts once", () => {
   const view = viewOf(t, "me", now);
 
   expect(view.running?.label).toBe("now");
-  expect(view.openEntries).toEqual([view.running]);
-  expect(view.trackedEntries.map((e) => [e.label, e.duration])).toEqual([
+  expect(view.work.map((w) => [w.label, w.end - w.start])).toEqual([
     ["long", HOUR],
     ["long", 0.5 * HOUR],
-    ["now", undefined],
+    ["now", HOUR],
   ]);
   expect(view.labels.map((l) => l.label)).toEqual(["now", "long"]);
 });
@@ -37,8 +36,7 @@ test("one person is shown at a time, and deleted entries do not count", () => {
   expect(mine.entries.map((e) => [e.label, e.deleted])).toEqual([
     ["mine", true],
   ]);
-  expect(mine.openEntries).toEqual([]);
-  expect(mine.trackedEntries).toEqual([]);
+  expect(mine.work).toEqual([]);
   expect(mine.labels).toEqual([]);
   expect(mine.monthsWithEntries).toEqual([]);
   expect(viewOf(t, "dana", T0 + HOUR).running?.label).toBe("hers");

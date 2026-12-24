@@ -14,6 +14,8 @@
 - New statistics page: week, month, quarter, year, all time or any range, for everything or for one project
 - Own pie chart, year map and time of day chart instead of the chart libraries, also per project. The app file is 50 kB smaller, and the charts work in dark mode.
 - Monthly goals, in total and per project
+- New first screen with a big timer. Below it are your recent tasks with the time spent on them today, one tap starts them.
+- "Forgot to stop?" suggests end times and shows how much time gets saved
 - Option to name tasks afterwards, as in gtimelog. It belongs to a person and is off at first.
 - Export as a spreadsheet (.ods) whose totals follow when you edit it
 - Export as CSV

@@ -45,3 +45,17 @@ export function formatDuration(ms: number): string {
     ? `${minutes} min`
     : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
+
+/** "1:05:09", for a running timer. */
+export function formatTimer(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${Math.floor(seconds / 3600)}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+}
+
+/** Up to three common durations that are shorter than the given one. */
+export const quickDurations = (ms: number): number[] =>
+  [3, 5, 10, 15, 30, 60, 120, 240]
+    .map((minutes) => minutes * 60_000)
+    .filter((duration) => duration < ms)
+    .slice(-3);

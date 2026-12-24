@@ -11,27 +11,6 @@ html {
   @apply m-3 rounded bg-blue-500 px-3 py-1.5 text-white hover:bg-blue-700 disabled:bg-gray-700 disabled:hover:bg-gray-700;
 }
 
-@media only screen and (max-width: 500px) {
-  .quick-stats,
-  .quick-stats .stats {
-    width: 100%;
-    font-size: 1rem;
-    border-radius: 0;
-  }
-  .quick-stats .stats .stat {
-    padding: 0.6rem 0.3rem;
-  }
-
-  .quick-stats .stats .stat .stat-value {
-    font-size: 1.5rem;
-    font-weight: 700;
-  }
-
-  .latest-tasks-timerange {
-    font-size: smaller;
-  }
-}
-
 .entries-page-entry {
   border-top: 1px solid rgba(129, 129, 129, 0.207);
 }
