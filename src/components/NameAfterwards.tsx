@@ -2,10 +2,11 @@ import { StopIcon } from "@heroicons/react/24/outline";
 import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
 import { endEntry, nameTime, startDay, useStore } from "../store";
+import { useNow } from "../useNow";
 import { formatDuration } from "../util";
 import { LabelSuggestions } from "./LabelSuggestions";
 import { AlertDialog } from "./AlertDialog";
-import { QuickStats } from "./TrackPageStats";
+import { Totals } from "./Totals";
 
 const showTime = (time: number) =>
   DateTime.fromMillis(time).toLocaleString(DateTime.TIME_SIMPLE);
@@ -25,14 +26,8 @@ export function NameAfterwards() {
   const running = useStore((s) => s.running);
   const since = useStore((s) => s.unnamedSince);
   const entries = useStore((s) => s.entries);
-  const hideStats = localStorage.getItem("hide_track_page_stats") === "true";
 
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    setNow(Date.now());
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, [since]);
+  const now = useNow();
 
   const [label, setLabel] = useState("");
   // what the user typed as the start, instead of `since`
@@ -59,11 +54,7 @@ export function NameAfterwards() {
 
   return (
     <div className="flex h-full flex-col">
-      {!hideStats && (
-        <div className="quick-stats self-center">
-          <QuickStats />
-        </div>
-      )}
+      <Totals />
 
       {running ? (
         <div className="flex items-center p-3">
