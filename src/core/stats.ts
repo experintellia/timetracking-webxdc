@@ -173,6 +173,25 @@ export function timeOfDay(work: Piece[]): number[] {
   return hours;
 }
 
+export type Block = Work & {
+  /** where it lies in the day, in minutes on the clock */
+  top: number;
+  minutes: number;
+};
+
+/** What a calendar shows on each day of a period. Work past midnight has a block on both days. */
+export function calendar(work: Work[], period: Period): Block[][] {
+  return parts(period, "day").map((day) =>
+    inPeriod(work, day).map((w) => {
+      const d = new Date(w.start);
+      const top = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+      // on the day when the clocks go back, the last hour would not fit
+      const minutes = Math.min((w.end - w.start) / 60_000, 24 * 60 - top);
+      return { ...w, top, minutes };
+    }),
+  );
+}
+
 // ---- pie -----------------------------------------------------------------------------
 
 export type Slice = {
