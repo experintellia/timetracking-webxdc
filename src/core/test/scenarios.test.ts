@@ -387,3 +387,55 @@ describe("the chat title", () => {
     );
   });
 });
+
+test("a break added while the timer runs interrupts it", () => {
+  const a = device("a");
+  const b = device("b");
+  const sent = a.start("work", T0);
+  const now = T0 + 5 * HOUR;
+  sent.push(
+    ...a.add(
+      {
+        label: "lunch",
+        start: T0 + 3 * HOUR,
+        end: T0 + 4 * HOUR,
+        isBreak: true,
+      },
+      now,
+    ),
+  );
+  const parts = [
+    { label: "work", start: T0, end: T0 + 3 * HOUR },
+    { label: "lunch", start: T0 + 3 * HOUR, end: T0 + 4 * HOUR, isBreak: true },
+    { label: "work", start: T0 + 4 * HOUR },
+  ];
+  expect(a.entries()).toMatchObject(parts);
+  expect(a.running("me", now)?.start).toBe(T0 + 4 * HOUR);
+  expect(a.issues("me", now)).toEqual([]);
+  deliver(b, sent.reverse());
+  expect(view(b)).toBe(view(a));
+
+  // something from before the timer leaves it alone
+  a.add(
+    { label: "early", start: T0 - 2 * HOUR, end: T0 - HOUR, isBreak: false },
+    now,
+  );
+  expect(a.running("me", now)?.start).toBe(T0 + 4 * HOUR);
+});
+
+test("a forgotten timer is not continued by adding an entry", () => {
+  const a = device("a");
+  a.start("forgotten", T0);
+  const now = T0 + DAY;
+  a.add(
+    {
+      label: "today",
+      start: now - 2 * HOUR,
+      end: now - HOUR,
+      isBreak: false,
+    },
+    now,
+  );
+  expect(a.entries()).toHaveLength(2);
+  expect(a.issues("me", now)).toMatchObject([{ kind: "never-stopped" }]);
+});

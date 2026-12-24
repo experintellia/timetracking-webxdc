@@ -40,6 +40,8 @@ export type Person = {
 export type ImportResult = {
   messages: Message[];
   added: number;
+  /** already here, but without the start or end that this backup has */
+  completed: number;
   /** already here, including deleted ones, which stay deleted */
   skipped: number;
 };
@@ -52,6 +54,10 @@ const CLOCK_TOLERANCE = 5 * 60_000;
 
 /** Nobody works on one task for this long without a break. */
 export const VERY_LONG = 12 * 60 * 60_000;
+
+const isStartOfMonth = (time: number) =>
+  new Date(time).getDate() === 1 &&
+  time === new Date(time).setHours(0, 0, 0, 0);
 
 const randomPart = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
@@ -214,14 +220,43 @@ export class Tracker {
     return this.edit(id, { end, ...(isBreak && { isBreak }) }, now);
   }
 
+  /**
+   * Adds an entry with its times. One that lies inside the running timer, such as
+   * a break that was forgotten, interrupts it: the timer ends when the entry
+   * starts, and a new one goes on after it. Otherwise it would look as if
+   * another task had been started and the timer never stopped. A timer that runs
+   * for very long was probably forgotten, so the user has to decide.
+   */
   add(entry: NewEntry, now: number): Message[] {
     const { label, start, end = null, isBreak } = entry;
     if (!label) throw new Error("a task needs a name");
-    return this.edit(
-      this.newId(now),
-      { label, start, end, isBreak, owner: this.user },
-      now,
-    );
+    const edits: { key: string; fields: Fields }[] = [
+      {
+        key: "e:" + this.newId(now),
+        fields: { label, start, end, isBreak, owner: this.user },
+      },
+    ];
+    const running = this.running(this.user, now);
+    if (
+      running &&
+      now - running.start <= VERY_LONG &&
+      start > running.start &&
+      end !== null &&
+      end <= now
+    )
+      edits.push(
+        { key: "e:" + running.id, fields: { end: start } },
+        {
+          key: "e:" + this.newId(now),
+          fields: {
+            label: running.label,
+            start: end,
+            isBreak: running.isBreak,
+            owner: running.owner ?? this.user,
+          },
+        },
+      );
+    return this.core.edit(edits, now);
   }
 
   /** Changes only the given fields. `end: null` lets the entry run again. */
@@ -328,6 +363,8 @@ export class Tracker {
   /**
    * Adds entries and settings from a backup for `owner`. They lose against every
    * edit that was made in the app, so importing an old backup never undoes work.
+   * The old app cuts entries between months. Their parts are joined, also when
+   * the backups of the months are imported one after the other.
    */
   import(
     entries: BackupEntry[],
@@ -336,6 +373,11 @@ export class Tracker {
     settings: Fields = {},
   ): ImportResult {
     const fresh = entries.filter((e) => !this.entry(e.id));
+    const missingParts = entries.flatMap((e) => {
+      const fields = this.missingPart(e);
+      // a bit later than the import, but earlier than everything the user did
+      return fields ? [{ key: "e:" + e.id, fields, stamp: 1 }] : [];
+    });
     const known = this.core.get("p:" + owner);
     const newSettings = Object.entries(settings).filter(
       ([field]) => isSetting(field) && known[field] === undefined,
@@ -354,6 +396,7 @@ export class Tracker {
           },
           stamp: 0,
         })),
+        ...missingParts,
         ...(newSettings.length
           ? [
               {
@@ -369,8 +412,19 @@ export class Tracker {
     return {
       messages,
       added: fresh.length,
-      skipped: entries.length - fresh.length,
+      completed: missingParts.length,
+      skipped: entries.length - fresh.length - missingParts.length,
     };
+  }
+
+  /** What a backup knows about an entry whose other part was imported before. */
+  private missingPart({ id, start, end }: BackupEntry): Fields | undefined {
+    const here = this.entry(id);
+    if (!here || here.deleted) return;
+    // an end that the user removed is null, not undefined
+    const isOpen = this.core.get("e:" + id).end === undefined;
+    if (isOpen && end !== undefined && end > here.start) return { end };
+    if (start < here.start && isStartOfMonth(here.start)) return { start };
   }
 
   // ---- naming tasks afterwards -----------------------------------------------------

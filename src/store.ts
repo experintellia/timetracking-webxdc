@@ -292,14 +292,14 @@ export function importEntries(
   owner: string,
   settings?: Fields,
 ) {
-  const { messages, added, skipped } = theConnection().tracker.import(
+  const { messages, ...result } = theConnection().tracker.import(
     entries,
     owner,
     Date.now(),
     settings,
   );
   send(messages);
-  return { added, skipped };
+  return result;
 }
 
 /** Settings and goals of the shown person, for a backup. */

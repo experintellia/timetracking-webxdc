@@ -133,6 +133,24 @@ test("deleting, restoring and editing an entry", async () => {
   await laptop.sees("better: name");
 });
 
+test("two devices edit different things about one entry", async () => {
+  const phone = await chat.join("sam@x");
+  const laptop = await chat.join("sam@x");
+  await phone.import([entry("1", "old name", 5, 1)]);
+  await laptop.click("Entries");
+  await laptop.click("edit entry");
+  await phone.click("Entries");
+  await phone.click("edit entry");
+  await phone.fill('input[name="label"]', "new name");
+  await phone.click("Save Changes");
+  await laptop.sees('renamed to "new name"');
+  // its form still has the old name
+  await laptop.click("Break (not counted)");
+  await laptop.click("Save Changes");
+  await phone.sees("marked as a break");
+  expect(await phone.text()).not.toContain('renamed to "old name"');
+});
+
 test("naming tasks afterwards", async () => {
   const phone = await chat.join("sam@x");
   const laptop = await chat.join("sam@x");

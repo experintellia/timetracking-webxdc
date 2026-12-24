@@ -45,10 +45,15 @@ export function BackupPage() {
               broken: 0,
               settings: {},
             };
-      const { added, skipped } = importEntries(entries, importOwner, settings);
+      const { added, completed, skipped } = importEntries(
+        entries,
+        importOwner,
+        settings,
+      );
       setMessage(
         [
           `Imported ${added} entries.`,
+          completed && `${completed} got a missing start or end.`,
           skipped && `${skipped} were already here.`,
           broken && `${broken} could not be read.`,
         ]
