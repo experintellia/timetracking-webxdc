@@ -9,9 +9,6 @@ import { CreditsPage } from "./pages/more/CreditsPage";
 import { OptionsPage } from "./pages/more/OptionsPage";
 import { MorePage } from "./pages/MorePage";
 import { StatisticsPage } from "./pages/StatisticsPage";
-import { DaysInMonthsPage } from "./pages/stats/DaysInMonthsPage";
-import { DaysInWeeksPage } from "./pages/stats/DaysInWeeksPage";
-import { TimeSpentPage } from "./pages/stats/TimeSpentPage";
 import { TrackPage } from "./pages/TrackPage";
 import { CreateEntryPage } from "./pages/entries/CreateEntryPage";
 
@@ -41,18 +38,6 @@ export const router = createHashRouter([
       {
         path: "stats",
         element: <StatisticsPage />,
-      },
-      {
-        path: "stats/weeks",
-        element: <DaysInWeeksPage />,
-      },
-      {
-        path: "stats/months",
-        element: <DaysInMonthsPage />,
-      },
-      {
-        path: "stats/time-spent",
-        element: <TimeSpentPage />,
       },
       {
         path: "more",

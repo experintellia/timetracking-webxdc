@@ -10,6 +10,9 @@
 - Problems can be fixed with one tap, for example by splitting an entry around another one, and a long entry can be confirmed as correct
 - fix: unreadable dialogs in dark mode
 - Deleted entries can be restored
+- Projects and sub-projects: write them into the label, as in `website: relaunch: build`. The app suggests what fits while you type.
+- New statistics page: week, month, quarter, year, all time or any range, for everything or for one project
+- Monthly goals, in total and per project
 - Option to name tasks afterwards, as in gtimelog. It belongs to a person and is off at first.
 - Export as a spreadsheet (.ods) whose totals follow when you edit it
 - The import tells you how many entries were added

@@ -79,6 +79,21 @@ test("devices share the day, other people do not", () => {
   expect(dana.unnamedSince(at(10))).toBeUndefined();
 });
 
+test("goals belong to a person and can be removed", () => {
+  const t = device("a");
+  const dana = device("b", "dana");
+  t.setGoal("", 120, at(9));
+  t.setGoal("website: hosting", 10, at(9));
+  deliver(t, dana.setGoal("", 80, at(9)));
+  expect([...t.goals("me")]).toEqual([
+    ["", 120],
+    ["website: hosting", 10],
+  ]);
+  expect([...t.goals("dana")]).toEqual([["", 80]]);
+  t.setGoal("", 0, at(10));
+  expect([...t.goals("me")]).toEqual([["website: hosting", 10]]);
+});
+
 test("two devices that name the same time offline show an overlap", () => {
   const [a, b] = [device("a"), device("b")];
   deliver(b, a.startDay(at(9), at(9)), at(9));

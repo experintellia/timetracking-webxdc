@@ -2,6 +2,7 @@ import { Dialog } from "@headlessui/react";
 import { PlayIcon, StopIcon } from "@heroicons/react/24/outline";
 import { DateTime, Duration, Interval } from "luxon";
 import { FormEventHandler, useEffect, useRef, useState } from "react";
+import { LabelSuggestions } from "../components/LabelSuggestions";
 import { NameAfterwards } from "../components/NameAfterwards";
 import { QuickStats } from "../components/TrackPageStats";
 import {
@@ -123,7 +124,7 @@ export function TrackPage() {
   const open_entries = useStore((state) => state.openEntries);
   const running = useStore((state) => state.running);
   const isMe = useStore((state) => state.isMe);
-  const labelRef = useRef<HTMLInputElement>(null);
+  const [label, setLabel] = useState("");
   const hide_track_page_stats =
     localStorage.getItem("hide_track_page_stats") === "true";
   const [failedToEndEntry, setFailedToEndEntry] = useState<TaskEntry | null>(
@@ -131,10 +132,9 @@ export function TrackPage() {
   );
 
   const create = () => {
-    const label = labelRef.current?.value;
-    if (label) {
-      startEntry(label);
-      labelRef.current.value = "";
+    if (label.trim()) {
+      startEntry(label.trim());
+      setLabel("");
     }
   };
 
@@ -199,15 +199,10 @@ export function TrackPage() {
 
   if (nameAfterwards) return <NameAfterwards />;
 
-  // userAgentData is only available on chromium based browsers https://developer.mozilla.org/en-US/docs/Web/API/Navigator/userAgentData
-  const is_android =
-    (navigator as any).userAgentData?.platform === "Android" ||
-    /android/i.test(navigator.userAgent);
-
   return (
     <div className="flex h-full flex-col">
       {!hide_track_page_stats && (
-        <div className="self-center">
+        <div className="quick-stats self-center">
           <QuickStats />
         </div>
       )}
@@ -298,6 +293,11 @@ export function TrackPage() {
           />
         ))}
       </div>
+      {label && (
+        <div className="p-1">
+          <LabelSuggestions typed={label} onPick={setLabel} />
+        </div>
+      )}
       <form
         className="flex space-x-1.5 bg-slate-400 p-2"
         onSubmit={(ev) => {
@@ -307,12 +307,11 @@ export function TrackPage() {
       >
         {/* start a new task */}
         <input
-          // android overlays suggestions list over keyboard, which makes the app near unusable
-          list={!is_android ? "quick-tasks" : undefined}
-          ref={labelRef}
+          value={label}
+          onChange={(ev) => setLabel(ev.target.value)}
           type="text"
           placeholder="task label"
-          className="block
+          className="block min-w-0
                     grow
                     rounded-md
                     border-transparent
@@ -320,12 +319,7 @@ export function TrackPage() {
                     placeholder:text-gray-400
                     focus:border-gray-400 focus:bg-white focus:ring-0"
         />
-        <datalist id="quick-tasks">
-          {quick_tasks.map(({ label }) => (
-            <option key={label}>{label}</option>
-          ))}
-        </datalist>
-        <button className="btn" onClick={create}>
+        <button className="btn" disabled={!label.trim()}>
           <PlayIcon className="mr-0.5 w-5" />
           Start
         </button>

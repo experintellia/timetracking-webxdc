@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { goalProgress, type Period } from "../../core";
+import { setGoal } from "../../store";
+import { formatDuration } from "../../util";
+
+const HOUR = 3_600_000;
+
+/** Monthly goal in hours, for everything or for one project. */
+export function Goal({
+  project,
+  goal,
+  done,
+  month,
+  canEdit,
+}: {
+  project: string;
+  goal: number;
+  done: number;
+  month: Period;
+  canEdit: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const now = Date.now();
+  const { left, expected } = goalProgress(goal * HOUR, done, month, now);
+  const isNow = month.from <= now && now < month.to;
+  const ahead = done - expected;
+
+  if (editing)
+    return (
+      <form
+        className="flex items-center gap-2 px-3 py-2"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          const hours = Number(new FormData(ev.currentTarget).get("hours"));
+          setGoal(project, hours);
+          setEditing(false);
+        }}
+      >
+        <label className="flex grow items-center gap-2">
+          Hours per month
+          <input
+            name="hours"
+            type="number"
+            min={0}
+            max={744}
+            step="any"
+            autoFocus
+            defaultValue={goal || ""}
+            className="input input-bordered input-sm w-20"
+          />
+        </label>
+        <button className="btn btn-sm">Save</button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => setEditing(false)}
+        >
+          Cancel
+        </button>
+      </form>
+    );
+
+  if (!goal)
+    return canEdit ? (
+      <button
+        className="px-3 py-2 text-start text-sm underline"
+        onClick={() => setEditing(true)}
+      >
+        Set a monthly goal
+      </button>
+    ) : null;
+
+  return (
+    <div className="chart px-3 py-2">
+      <div className="flex text-sm">
+        <span className="grow">
+          Goal: {goal} h,{" "}
+          {left > 0
+            ? `${formatDuration(left)} left`
+            : `${formatDuration(-left)} over`}
+          {isNow &&
+            left > 0 &&
+            (Math.abs(ahead) < 60_000
+              ? ", on track"
+              : `, ${formatDuration(Math.abs(ahead))} ${
+                  ahead > 0 ? "ahead" : "behind"
+                }`)}
+        </span>
+        {canEdit && (
+          <button className="underline" onClick={() => setEditing(true)}>
+            Change
+          </button>
+        )}
+      </div>
+      <div className="relative mt-1 h-2 rounded bg-[--chart-track]">
+        <div
+          className="h-full rounded bg-[--chart-1]"
+          style={{ width: `${Math.min(1, done / (goal * HOUR)) * 100}%` }}
+        />
+        {isNow && (
+          <div
+            className="absolute -inset-y-1 w-0.5 bg-current"
+            title="Where you would be with equal weekdays"
+            style={{ left: `${(expected / (goal * HOUR)) * 100}%` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

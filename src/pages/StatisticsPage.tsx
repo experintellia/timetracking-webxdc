@@ -1,405 +1,259 @@
-import { Chart, ChartProps } from "react-chartjs-2";
 import {
-  Chart as ChartJS,
-  Title,
-  CategoryScale,
-  TimeScale,
-  Tooltip,
-} from "chart.js";
-import "chartjs-adapter-luxon";
-
-ChartJS.register(Title, CategoryScale, TimeScale, Tooltip);
-
-import { MatrixController, MatrixElement } from "chartjs-chart-matrix";
-
-ChartJS.register(MatrixController, MatrixElement);
-
-import { useEffect, useMemo, useState } from "react";
-import { DateTime, Duration } from "luxon";
-import { useNavigate } from "react-router-dom";
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChartPieIcon,
+} from "@heroicons/react/24/outline";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ActivityMap } from "../components/stats/ActivityMap";
+import { Bars } from "../components/stats/Bars";
+import { Goal } from "../components/stats/Goal";
+import { ProjectList } from "../components/stats/ProjectList";
+import {
+  barUnit,
+  choices,
+  describePeriod,
+  everything,
+  type Choice,
+} from "../components/stats/period";
+import {
+  clockTime,
+  dayOf,
+  inPeriod,
+  isIn,
+  levels,
+  parts,
+  perDay,
+  periodOf,
+  split,
+  summary,
+  timeIn,
+  type Period,
+} from "../core";
 import { useStore } from "../store";
-import {
-  getEntriesInTimeframeCutToIt,
-  getEntriesTouchingTimeframe,
-} from "../entryMaths";
-import { WeekView } from "../components/StatsWeekView";
-import { QuickStats } from "../components/TrackPageStats";
-import { MonthView } from "../components/StatsMonthViewDays";
-import { TaskDistributionPie } from "../components/StatsTaskDistribution";
+import { formatDuration } from "../util";
+
+/** What is shown is kept in the address, so that the back button works. */
+function useChoice() {
+  const [params, setParams] = useSearchParams();
+  const now = Date.now();
+  const work = useStore((s) => s.work);
+
+  const wanted = params.get("show");
+  const choice = choices.find((c) => c.value === wanted)?.value ?? "week";
+  const project = params.get("project") ?? "";
+  const at = Number(params.get("at")) || now;
+
+  const dayParam = (name: string, otherwise: number) =>
+    /^\d{4}-\d\d-\d\d$/.test(params.get(name) ?? "")
+      ? clockTime(params.get(name)!, 0, 0)
+      : otherwise;
+  let period: Period;
+  if (choice === "all") period = everything(work[0]?.start ?? now, now);
+  else if (choice === "custom") {
+    const from = dayParam("from", periodOf("month", now).from);
+    const last = dayParam("to", now);
+    period = {
+      from: periodOf("day", from).from,
+      to: periodOf("day", Math.max(from, last)).to,
+    };
+  } else period = periodOf(choice, at);
+
+  const change = (changes: Record<string, string | null>, replace = true) => {
+    const next = new URLSearchParams(params);
+    for (const [name, value] of Object.entries(changes))
+      if (value === null) next.delete(name);
+      else next.set(name, value);
+    setParams(next, { replace });
+  };
+  return { choice, project, period, change, now };
+}
 
 export function StatisticsPage() {
-  const now = DateTime.now();
-  const currentYear = now.year;
-  // a week around New Year can belong to another year than the day
-  const lastWeek = now.minus({ weeks: 1 });
-  const currentMonth = now.month;
-  const navigate = useNavigate();
+  const allWork = useStore((s) => s.work);
+  const goals = useStore((s) => s.goals);
+  const isMe = useStore((s) => s.isMe);
+  const { choice, project, period, change, now } = useChoice();
+  const [selectedBar, setSelectedBar] = useState<number | null>(null);
+  const unit = barUnit(choice, period);
 
-  const [timePerDayMode, setTimePerDayMode] = useState<"week" | "month">(
-    "week",
-  );
+  const { from, to } = period;
+  const { items, numbers, bars, times } = useMemo(() => {
+    const work = inPeriod(
+      allWork.filter((w) => isIn(w.label, project)),
+      { from, to },
+    );
+    const bars = parts({ from, to }, unit);
+    return {
+      items: split(work, project),
+      numbers: summary(work, perDay(work)),
+      bars,
+      times: timeIn(work, bars),
+    };
+  }, [allWork, project, from, to, unit]);
 
-  const timePerDayModeOptions: {
-    label: string;
-    value: typeof timePerDayMode;
-  }[] = [
-    { label: "Week", value: "week" },
-    { label: "Month", value: "month" },
-  ];
-
-  type TimeRange = [start: number, end: number];
-  const [pieTimeRangeIndex, setPieTimeRangeIndex] = useState<number>(0);
-  const pieTimeRangeOptions: {
-    label: string;
-    value: TimeRange;
-    threshold?: number;
-  }[] = [
-    {
-      label: "This Week",
-      value: [now.startOf("week").toMillis(), now.toMillis()],
-      threshold: 0.01,
-    },
-    {
-      label: "Last Week",
-      value: [
-        now.startOf("week").minus({ week: 1 }).toMillis(),
-        now.startOf("week").toMillis(),
-      ],
-    },
-    {
-      label: "This Month",
-      value: [now.startOf("month").toMillis(), now.toMillis()],
-    },
-    {
-      label: "This Year",
-      value: [now.startOf("year").toMillis(), now.toMillis()],
-    },
-    // { label: "Everything", value: [0, now.toMillis()] },
-  ];
+  const show = (changes: Record<string, string | null>, replace?: boolean) => {
+    setSelectedBar(null);
+    change(changes, replace);
+  };
+  const canStep = choice !== "all" && choice !== "custom";
+  const selected = selectedBar === null ? undefined : bars[selectedBar];
 
   return (
-    <div className="flex flex-col">
-      <h1 className="p-1 text-center text-lg font-medium">Stats</h1>
-      <hr />
-      <div className="self-center">
-        <QuickStats />
-      </div>
-      <hr />
-      <div className="mx-2 mt-2 flex items-center">
-        <h2 className="text-lg font-medium">Time Per Day</h2>
-        <div className="flex-grow"></div>
-        <div className="latest-tasks-timerange flex">
-          {timePerDayModeOptions.map((mode, index, array) => {
-            let border =
-              array.length - 1 === index
-                ? "rounded-r-lg border-l-0"
-                : index === 0
-                  ? "rounded-l-lg border-r-0"
-                  : "border-x-0";
-
-            let active =
-              timePerDayMode === mode.value
-                ? "bg-slate-600 hover:bg-slate-600 text-white"
-                : "";
-
-            return (
-              <button
-                key={index}
-                onClick={() => setTimePerDayMode(mode.value)}
-                className={`pv-2 border-collapse border-2 border-solid border-slate-300 px-2 py-1 font-medium hover:bg-slate-500 hover:text-white ${border} ${active}`}
-              >
-                {mode.label}
-              </button>
+    <div className="flex flex-col pb-4">
+      <div className="flex items-center gap-2 p-2">
+        <select
+          aria-label="period"
+          className="select select-bordered select-sm py-0"
+          value={choice}
+          onChange={(ev) => {
+            const next = ev.target.value as Choice;
+            show(
+              next === "custom"
+                ? { show: next, from: dayOf(from), to: dayOf(to - 1) }
+                : // go to the part of the period that is closest to today
+                  { show: next, at: String(Math.min(now, to - 1)) },
             );
-          })}
+          }}
+        >
+          {choices.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {canStep && (
+          <button
+            aria-label="earlier"
+            className="btn btn-square btn-sm"
+            onClick={() =>
+              show({ at: String(periodOf(choice, from, -1).from) })
+            }
+          >
+            <ChevronLeftIcon className="w-5" />
+          </button>
+        )}
+        {choice === "custom" ? (
+          <div className="flex min-w-0 grow flex-wrap items-center gap-1">
+            {(["from", "to"] as const).map((name) => (
+              <input
+                key={name}
+                type="date"
+                aria-label={name}
+                className="input input-bordered input-sm min-w-0 px-1"
+                value={dayOf(name === "from" ? from : to - 1)}
+                onChange={(ev) =>
+                  ev.target.value && show({ [name]: ev.target.value })
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <span className="grow text-center text-sm">
+            {describePeriod(period, choice === "all" ? "range" : choice)}
+          </span>
+        )}
+        {canStep && (
+          <button
+            aria-label="later"
+            className="btn btn-square btn-sm"
+            disabled={to > now}
+            onClick={() => show({ at: String(to) })}
+          >
+            <ChevronRightIcon className="w-5" />
+          </button>
+        )}
+      </div>
+
+      {project && (
+        <nav aria-label="project" className="px-3 pb-1 text-sm">
+          <button
+            className="underline"
+            onClick={() => show({ project: null }, false)}
+          >
+            All
+          </button>
+          {levels(project).map((path) => (
+            <span key={path}>
+              {" › "}
+              {path === project ? (
+                <b>{path.split(": ").at(-1)}</b>
+              ) : (
+                <button
+                  className="underline"
+                  onClick={() => show({ project: path }, false)}
+                >
+                  {path.split(": ").at(-1)}
+                </button>
+              )}
+            </span>
+          ))}
+        </nav>
+      )}
+
+      <div className="px-3">
+        <div className="text-3xl font-bold">{formatDuration(numbers.ms)}</div>
+        <div className="text-sm opacity-70">
+          {numbers.days === 0
+            ? "No work in this period"
+            : `on ${numbers.days} ${numbers.days === 1 ? "day" : "days"}, ${formatDuration(numbers.ms / numbers.days)} per day, ${numbers.entries} ${numbers.entries === 1 ? "entry" : "entries"}`}
         </div>
       </div>
-      {timePerDayMode === "week" && (
+
+      {choice === "month" && (
+        <Goal
+          key={project}
+          project={project}
+          goal={goals.get(project) ?? 0}
+          done={numbers.ms}
+          month={period}
+          canEdit={isMe}
+        />
+      )}
+
+      {numbers.ms === 0 ? (
+        <div className="flex flex-col items-center p-12 opacity-70">
+          <ChartPieIcon className="m-2 h-16 w-16" />
+          <p>Once you track time here, you see where it went.</p>
+        </div>
+      ) : (
         <>
-          <WeekView year={now.weekYear} week_number={now.weekNumber} />
-          <WeekView
-            year={lastWeek.weekYear}
-            week_number={lastWeek.weekNumber}
+          <Bars
+            bars={bars}
+            times={times}
+            unit={unit}
+            selected={selectedBar}
+            onSelect={setSelectedBar}
+          />
+          <p className="flex min-h-8 items-center px-3 text-sm" role="status">
+            {selected && (
+              <>
+                <span className="grow">
+                  {describePeriod(selected, unit)}:{" "}
+                  {formatDuration(times[selectedBar!])}
+                </span>
+                {unit !== "day" && unit !== "quarter" && (
+                  <button
+                    className="underline"
+                    onClick={() =>
+                      show({ show: unit, at: String(selected.from) }, false)
+                    }
+                  >
+                    Open this {unit}
+                  </button>
+                )}
+              </>
+            )}
+          </p>
+          <ProjectList
+            items={items}
+            project={project}
+            onOpen={(path) => show({ project: path }, false)}
           />
         </>
       )}
-      {timePerDayMode === "month" && (
-        <MonthView year={currentYear} month={currentMonth} />
-      )}
-      <div className="m-1">
-        <hr />
-        <button
-          className="w-full p-2 text-start"
-          onClick={() => navigate("/stats/weeks")}
-        >
-          View All Weeks &gt;
-        </button>
-        <hr />
-        <button
-          className="w-full p-2 text-start"
-          onClick={() => navigate("/stats/months")}
-        >
-          View All Months &gt;
-        </button>
-        <hr />
-      </div>
       <div className="divider">Current Year</div>
       <ActivityMap />
-      <div className="divider">Time spend by Task</div>
-
-      <div className="my-2 flex w-full justify-center">
-        <div className="latest-tasks-timerange flex">
-          {pieTimeRangeOptions.map((mode, index, array) => {
-            let border =
-              array.length - 1 === index
-                ? "rounded-r-lg border-l-0"
-                : index === 0
-                  ? "rounded-l-lg border-r-0"
-                  : "border-x-0";
-
-            let active =
-              pieTimeRangeIndex === index
-                ? "bg-slate-600 hover:bg-slate-600 text-white"
-                : "";
-
-            return (
-              <button
-                key={index}
-                onClick={() => setPieTimeRangeIndex(index)}
-                className={`pv-2 border-collapse border-2 border-solid border-slate-300 px-2 py-1 font-medium hover:bg-slate-500 hover:text-white ${border} ${active}`}
-              >
-                {mode.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <TaskDistributionPie
-        timeRange={pieTimeRangeOptions[pieTimeRangeIndex].value}
-        threshold={pieTimeRangeOptions[pieTimeRangeIndex].threshold}
-      />
-      <div className="m-1">
-        <hr />
-        <button
-          className="w-full p-2 text-start"
-          onClick={() => navigate("/stats/time-spent")}
-        >
-          Advanced Time Spent Per Label View &gt;
-        </button>
-        <hr />
-      </div>
-    </div>
-  );
-}
-
-function ActivityMap() {
-  type dataType = {
-    x: string;
-    y: string;
-    d: string;
-    v: number;
-  };
-  const [data, setData] = useState<dataType[] | null>(null);
-
-  const entries = useStore((store) => store.trackedEntries);
-
-  const [timeSpan] = useState([
-    DateTime.now()
-      .minus(Duration.fromObject({ year: 1 }))
-      .toMillis(),
-    DateTime.now().endOf("day").toMillis(),
-  ]);
-
-  useEffect(() => {
-    // idea for later: move work into webworker?
-    setData(null);
-
-    const dataEntries: dataType[] = [];
-    let working_day = DateTime.fromMillis(timeSpan[0]);
-    const end = DateTime.fromMillis(timeSpan[1]);
-    // this is for improving performance a little bit
-    const entries_in_span = getEntriesTouchingTimeframe(
-      entries,
-      working_day.toMillis(),
-      end.toMillis(),
-    );
-
-    // remove all running entries because they would make the stats useless
-    // idea maybe show the last open entry somewhere?
-    const entries_in_span_cleaned = entries_in_span.filter(({ end }) => !!end);
-
-    while (working_day.diff(end, ["days"]).days < 0) {
-      const startOfDay = working_day.startOf("day");
-      const endOfDay = working_day.endOf("day");
-      const dayEntries = getEntriesInTimeframeCutToIt(
-        entries_in_span_cleaned,
-        startOfDay.toMillis(),
-        endOfDay.toMillis(),
-      );
-      const timeSpentThatDay = dayEntries
-        .map((e) => e.duration || 0)
-        .reduce((previous, current) => previous + current, 0);
-
-      dataEntries.push({
-        x: startOfDay.toISODate() || "",
-        y: String(startOfDay.weekday),
-        v: Math.floor(timeSpentThatDay / 60000), // convert to minutes per day
-        d: startOfDay.toISODate() || "",
-      });
-
-      working_day = working_day.plus({ days: 1 });
-    }
-
-    setData(dataEntries);
-  }, [entries, timeSpan[0], timeSpan[1]]);
-
-  const { options, chartData } = useMemo(() => {
-    const scales: any = {
-      y: {
-        type: "time",
-        offset: true,
-        time: {
-          unit: "day",
-          round: "day",
-          isoWeekday: 1,
-          parser: "E",
-          displayFormats: {
-            day: "EEE",
-          },
-        },
-        reverse: true,
-        position: "right",
-        ticks: {
-          maxRotation: 0,
-          autoSkip: true,
-          padding: 1,
-          font: {
-            size: 9,
-          },
-        },
-        grid: {
-          display: false,
-          drawBorder: false,
-          tickLength: 0,
-        },
-      },
-      x: {
-        type: "time",
-        position: "bottom",
-        offset: true,
-        time: {
-          unit: "week",
-          round: "week",
-          isoWeekday: 1,
-          displayFormats: {
-            week: "MMM dd",
-          },
-        },
-        ticks: {
-          maxRotation: 0,
-          autoSkip: true,
-          font: {
-            size: 9,
-          },
-        },
-        grid: {
-          display: false,
-          drawBorder: false,
-          tickLength: 0,
-        },
-      },
-    };
-    const options: ChartProps<
-      "matrix",
-      { x: string; y: string; d: string; v: number }[],
-      unknown
-    >["options"] = {
-      responsive: true,
-      aspectRatio: 5,
-      plugins: {
-        tooltip: {
-          displayColors: false,
-          callbacks: {
-            title(items) {
-              const context = items[0];
-              if (context) {
-                return (
-                  context.dataset.data[context.dataIndex] as any as dataType
-                ).d;
-              }
-            },
-            label(context) {
-              const { v } = context.dataset.data[
-                context.dataIndex
-              ] as any as dataType;
-              return Duration.fromObject({ minutes: v })
-                .shiftTo("hours", "minutes")
-                .toHuman();
-            },
-          },
-        },
-      },
-      scales: scales,
-      layout: {
-        padding: {
-          top: 10,
-        },
-      },
-    };
-
-    const maxFeasableMinutesPerDay = 60 * 8;
-    // const maxPossibleMinutesPerDay = 60 * 24;
-
-    const chartData: ChartProps<
-      "matrix",
-      { x: string; y: string; d: string; v: number }[],
-      unknown
-    >["data"] = {
-      datasets: [
-        {
-          data: data || [],
-          backgroundColor(c) {
-            const minutes = (c.dataset.data[c.dataIndex] as any as dataType).v;
-            const alpha = minutes / maxFeasableMinutesPerDay;
-            let green = 255;
-            if (alpha > 1) {
-              green = 255 - 255 * (alpha - 1);
-            }
-            return `rgba(0,${green},200, ${alpha})`;
-          },
-          borderColor(c) {
-            const minutes = (c.dataset.data[c.dataIndex] as any as dataType).v;
-            const alpha = minutes / maxFeasableMinutesPerDay;
-            let green = 255;
-            if (alpha > 1) {
-              green = 255 - 255 * (alpha - 1);
-            }
-            return `rgba(0,${green},200, ${alpha})`;
-          },
-          borderWidth: 1,
-          hoverBackgroundColor: "lightblue",
-          hoverBorderColor: "blue",
-          width(c) {
-            const a = c.chart.chartArea || {};
-            return (a.right - a.left) / 53 - 1;
-          },
-          height(c) {
-            const a = c.chart.chartArea || {};
-            return (a.bottom - a.top) / 7 - 1;
-          },
-        },
-      ],
-    };
-
-    return { options, chartData };
-  }, [data]);
-
-  return (
-    <div>
-      {data === null && <div>Loading Data...</div>}
-      {data !== null && (
-        <Chart options={options} type={"matrix"} data={chartData} />
-      )}
     </div>
   );
 }
