@@ -82,6 +82,21 @@ test("two apps in one chat, with a restart and a lost update", async () => {
   expect(id).toBeTruthy();
 });
 
+test("the app is told about a change once, although its own update comes back", async () => {
+  const chat = new Chat();
+  let changes = 0;
+  const app = await connect(chat.webxdc(chat.join()), {
+    storage: memory(),
+    clock: () => T0,
+    onChange: () => changes++,
+  });
+  expect(changes).toBe(1);
+  app.send(app.tracker.start("task", T0));
+  expect(changes).toBe(2);
+  app.repair();
+  expect(changes).toBe(2);
+});
+
 test("a copied installation takes a new ID by itself", async () => {
   const chat = new Chat();
   const stores = [memory({ device: "same" }), memory({ device: "same" })];
