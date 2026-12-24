@@ -1,4 +1,5 @@
 import { SyncCore } from "./core";
+import type { Fix } from "./fixes";
 import type { Fields, Message } from "./format";
 import { readOldUpdate } from "./old-format";
 import { overlaps, workDayOf, type Overlap, type Span } from "./time";
@@ -12,9 +13,11 @@ export type Entry = {
   deleted: boolean;
   /** webxdc user ID; missing for entries from the old app that nobody claimed */
   owner?: string;
+  /** the user said that it really is this long, in ms */
+  confirmed?: number;
 };
 
-export type NewEntry = Omit<Entry, "id" | "owner" | "deleted">;
+export type NewEntry = Omit<Entry, "id" | "owner" | "deleted" | "confirmed">;
 
 export type Issue =
   | { kind: "never-stopped"; id: string }
@@ -42,7 +45,7 @@ export type ImportResult = {
 const CLOCK_TOLERANCE = 5 * 60_000;
 
 /** Nobody works on one task for this long without a break. */
-const VERY_LONG = 12 * 60 * 60_000;
+export const VERY_LONG = 12 * 60 * 60_000;
 
 const randomPart = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
@@ -77,6 +80,7 @@ export class Tracker {
       isBreak: e.isBreak === true,
       deleted: e.deleted === true,
       ...(typeof e.owner === "string" && { owner: e.owner }),
+      ...(typeof e.confirmed === "number" && { confirmed: e.confirmed }),
     };
   }
 
@@ -148,7 +152,8 @@ export class Tracker {
       } else if (end < start) out.push({ kind: "ends-before-start", id });
     }
     const spans = this.spans(user, now);
-    const isLong = (s: Span) => s.end - s.start > VERY_LONG;
+    const isLong = (s: Span) =>
+      s.end - s.start > Math.max(VERY_LONG, this.entry(s.id)?.confirmed ?? 0);
     for (const { id } of spans.filter(isLong))
       out.push({ kind: "very-long", id });
     // a very long entry can overlap hundreds of others; fixing it fixes them all
@@ -229,6 +234,49 @@ export class Tracker {
 
   restore(id: string, now: number): Message[] {
     return this.edit(id, { deleted: false }, now);
+  }
+
+  /** Applies one of the fixes from `fixesFor`, as a single update. */
+  fix(fix: Fix, now: number): Message[] {
+    const { entry } = fix;
+    const key = "e:" + entry.id;
+    switch (fix.kind) {
+      case "end-at-next":
+        return this.edit(entry.id, { end: fix.next.start }, now);
+      case "start-after":
+        return this.edit(entry.id, { start: fix.previous.end }, now);
+      case "swap":
+        return this.edit(
+          entry.id,
+          { start: fix.entry.end, end: entry.start },
+          now,
+        );
+      case "accept":
+        return this.edit(
+          entry.id,
+          { confirmed: fix.entry.end - entry.start },
+          now,
+        );
+      case "split": {
+        const { label, isBreak, owner, end } = entry;
+        return this.core.edit(
+          [
+            { key, fields: { end: fix.inner.start } },
+            {
+              key: "e:" + this.newId(now),
+              fields: {
+                label,
+                start: fix.inner.end,
+                end: end ?? null,
+                isBreak,
+                owner: owner ?? this.user,
+              },
+            },
+          ],
+          now,
+        );
+      }
+    }
   }
 
   setTitle(title: string, now: number): Message[] {

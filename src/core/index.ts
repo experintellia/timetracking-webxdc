@@ -1,5 +1,6 @@
 export { connect, type Webxdc } from "./connect";
 export { SyncCore, settings } from "./core";
+export { fixesFor, type Fix } from "./fixes";
 export type { Message } from "./format";
 export { readBackups } from "./old-format";
 export * from "./time";

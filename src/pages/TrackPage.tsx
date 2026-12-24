@@ -482,7 +482,7 @@ function FailedToEndDialog({
         {/* Full-screen container to center the panel */}
         <div className="fixed inset-0 flex items-center justify-center p-4">
           {/* The actual dialog panel  */}
-          <Dialog.Panel className="mx-auto max-w-sm rounded bg-white p-4">
+          <Dialog.Panel className="mx-auto max-w-sm rounded bg-white p-4 dark:bg-stone-800">
             <Dialog.Title as="h3" className="text-lg font-bold">
               Failed to end '{entry.label}'?
             </Dialog.Title>

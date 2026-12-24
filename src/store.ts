@@ -4,7 +4,9 @@ import { getEntriesInTimeframeCutToIt, getMonthsOfEntry } from "./entryMaths";
 import {
   connect,
   countOnce,
+  fixesFor,
   type Entry,
+  type Fix,
   type Issue,
   type Message,
   type Person,
@@ -250,6 +252,13 @@ export function nameTime(label: string, start: number, isBreak = false) {
   send(theConnection().tracker.nameTime(label, start, Date.now(), isBreak));
 }
 
+export const getFixes = (issue: Issue) =>
+  fixesFor(theConnection().tracker, issue);
+
+export function applyFix(fix: Fix) {
+  send(theConnection().tracker.fix(fix, Date.now()));
+}
+
 export function markEntryAsDeleted(id: string) {
   send(theConnection().tracker.delete(id, Date.now()));
 }
@@ -326,6 +335,7 @@ function describeChange(f: Fields): string {
     );
   if ("isBreak" in f)
     parts.push(f.isBreak ? "marked as a break" : "no longer a break");
+  if ("confirmed" in f) parts.push("length confirmed");
   if ("deleted" in f) parts.push(f.deleted ? "deleted" : "restored");
   return parts.join(", ");
 }
