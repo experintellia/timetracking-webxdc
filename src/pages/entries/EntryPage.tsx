@@ -204,16 +204,14 @@ function EntryEditForm({
         // selectEntry.bind(null, null) // go back to overview
       }
     } catch (error: any) {
-      if (error) {
-        setSubmitError(error.message);
-      }
-      throw error;
+      setSubmitError(error.message);
     }
   };
 
   // null while there is nothing to suggest
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
   const registerLabel = register("label", {
+    validate: (label) => !!label.trim() || "A task needs a name.",
     onChange: (ev) => setTypedLabel(ev.target.value),
   });
 

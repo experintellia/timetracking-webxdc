@@ -21,6 +21,9 @@
 - Export as CSV
 - Export of one project or one period from the statistics page
 - The import tells you how many entries were added
+- fix: an entry could be saved without a name
+- fix: "Take over from start" tried to save the entry
+- fix: entries from the bot import with a slash in their name could not be opened
 - fix: exporting a single month gave running or month-crossing entries a wrong start or end
 - fix: wrong or missing weeks around New Year in the statistics
 - fix: times entered on the day the clocks change were an hour off
