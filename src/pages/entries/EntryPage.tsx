@@ -6,40 +6,33 @@ import { AlertDialog } from "../../components/AlertDialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import {
   editEntry,
+  getEntryHistory,
   markEntryAsDeleted,
+  restoreEntry,
   TaskEntry,
   useStore,
 } from "../../store";
-
-const dateTimeToInputDateString = (time: DateTime) => {
-  return `${time.toFormat("yyyy-MM-dd")}T${time.toFormat("T")}`;
-};
-
-const inputDateStringToDateTime = (datetime_string: string) => {
-  const [dateString, timeString] = datetime_string.split("T");
-  const date = DateTime.fromFormat(dateString, "yyyy-MM-dd");
-  const { hour, minute } = DateTime.fromFormat(timeString, "T");
-  return date.plus(Duration.fromObject({ hour, minute }));
-};
+import {
+  dateTimeToInputDateString,
+  inputDateStringToDateTime,
+} from "../../util";
 
 export function EntryPage() {
   let { id } = useParams();
   const navigate = useNavigate();
 
-  const { entry, history } = useStore((store) => ({
-    entry: store.entries.find((e) => e.id === id),
-    history: store.actionHistory.filter((h) => h.id === id),
-  }));
-
-  if (!entry) {
-    console.log("entry not found, id:", id, entry);
-    // go back if not found
-    navigate(-1);
-    return null;
-  }
-
+  const entry = useStore((store) => store.entries.find((e) => e.id === id));
   const [formKey, setFormKey] = useState(0);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+
+  useEffect(() => {
+    // go back if not found
+    if (!entry) navigate(-1);
+  }, [!entry]);
+
+  if (!entry) {
+    return null;
+  }
 
   return (
     <div className="absolute top-0 flex h-full w-full flex-col">
@@ -59,10 +52,13 @@ export function EntryPage() {
         </h1>
         <button
           className="px-2 text-red-600 hover:text-red-800"
-          onClick={setShowDeleteConfirmation.bind(null, true)}
-          disabled={entry.deleted}
+          onClick={() =>
+            entry.deleted
+              ? restoreEntry(entry.id)
+              : setShowDeleteConfirmation(true)
+          }
         >
-          Delete
+          {entry.deleted ? "Restore" : "Delete"}
         </button>
       </div>
       <hr />
@@ -79,12 +75,12 @@ export function EntryPage() {
         <div className="divider">History</div>
         <div className="overflow-y-scroll">
           <ul>
-            {history.map((historyItem) => (
-              <li>
-                {DateTime.fromMillis(historyItem.when).toLocaleString(
+            {getEntryHistory(entry.id).map(({ time, what }, i) => (
+              <li key={i}>
+                {DateTime.fromMillis(time).toLocaleString(
                   DateTime.DATETIME_SHORT,
                 )}{" "}
-                [{historyItem.who}]: {historyItem.what}
+                {what}
               </li>
             ))}
           </ul>
@@ -99,7 +95,7 @@ export function EntryPage() {
             setShowDeleteConfirmation(false);
           }}
           title={"Delete Entry?"}
-          message={`Are you sure you want to delete this entry? You can not undo this, yet.`}
+          message={`Are you sure you want to delete this entry? You can restore it from the list of deleted entries.`}
         />
       )}
     </div>
@@ -167,14 +163,10 @@ function EntryEditForm({
       }
       const updated_properties: Parameters<typeof editEntry>[1] = {};
       if (entry.label !== newValues.label) {
-        updated_properties.new_label = newValues.label;
+        updated_properties.label = newValues.label;
       }
       if (entry.is_break !== newValues.isBreak) {
-        updated_properties.new_is_break = newValues.isBreak
-          ? true
-          : typeof entry.is_break !== "undefined"
-            ? false
-            : undefined;
+        updated_properties.isBreak = newValues.isBreak;
       }
       if (newValues.start) {
         if (
@@ -184,7 +176,7 @@ function EntryEditForm({
           const converted_start: DateTime = inputDateStringToDateTime(
             newValues.start,
           );
-          updated_properties.new_start = converted_start.toMillis();
+          updated_properties.start = converted_start.toMillis();
         }
       }
       if (newValues.end) {
@@ -195,35 +187,18 @@ function EntryEditForm({
           const converted_end: DateTime = inputDateStringToDateTime(
             newValues.end,
           );
-          updated_properties.new_end = converted_end.toMillis();
+          updated_properties.end = converted_end.toMillis();
         }
       }
 
-      if (entry.end || newValues.end) {
-        // check that duration is over 1 and not negative
-        const start = DateTime.fromMillis(
-          updated_properties.new_start || entry.start,
-        );
-        const end = DateTime.fromMillis(
-          updated_properties.new_end || (entry.end as number),
-        );
-        const duration = end.diff(start);
-        if (duration.toMillis() < 1000) {
-          console.log(
-            "error: duration is negative or smaller than one second",
-            {
-              start,
-              end,
-              duration,
-            },
-          );
-          throw new Error(
-            "error: duration is negative or smaller than one second",
-          );
-        }
+      const { start = entry.start, end = entry.end } = updated_properties;
+      const timesChanged = start !== entry.start || end !== entry.end;
+      if (timesChanged && end !== undefined && end - start < 1000) {
+        throw new Error("The end must be after the start.");
       }
       if (Object.keys(updated_properties).length !== 0) {
-        editEntry(entry.id, updated_properties).then(onSubmitDone);
+        editEntry(entry.id, updated_properties);
+        onSubmitDone();
 
         // selectEntry.bind(null, null) // go back to overview
       }
@@ -235,7 +210,7 @@ function EntryEditForm({
     }
   };
 
-  const quick_tasks = useStore.getState().getSortedUniqueLabels();
+  const quick_tasks = useStore((state) => state.labels);
 
   const registerLabel = register("label");
 

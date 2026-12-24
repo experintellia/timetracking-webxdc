@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- New sync core: all devices end up with the same entries, whatever order updates arrive in, and lost updates are sent again. The stored format is new, so move old data over with a backup.
+- Entries belong to the person who made them. In groups you see one person at a time, and starting a task only stops your own timer.
+- Advanced option to link several accounts of one person
+- The Entries tab shows how many entries need a look: never stopped, overlapping, longer than 12 hours, in the future, or ending before they start
+- Time shared by overlapping entries counts only once
+- Deleted entries can be restored
+- Export as a spreadsheet (.ods) whose totals follow when you edit it
+- The import tells you how many entries were added
+- fix: exporting a single month gave running or month-crossing entries a wrong start or end
+- fix: wrong or missing weeks around New Year in the statistics
+- fix: times entered on the day the clocks change were an hour off
+
 ## 0.10.5
 
 - increase CI node version to 24 to fix build

@@ -9,7 +9,8 @@ import {
   Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import { wrapPromise } from "./util";
-import { init } from "./store";
+import { init, useStore } from "./store";
+import { PersonSwitcher } from "./components/PersonSwitcher";
 
 const initializeStore = wrapPromise(init());
 
@@ -18,6 +19,7 @@ function App() {
   const devmode = localStorage.getItem("devmode") === "true" || false;
 
   const navigate = useNavigate();
+  const issueCount = useStore((s) => s.issues.length);
   let location = useLocation();
 
   const isActive = (page: string) => {
@@ -26,6 +28,7 @@ function App() {
 
   return (
     <div className="flex h-full flex-col" style={{ maxHeight: "100vh" }}>
+      <PersonSwitcher />
       <div
         className="relative flex-grow overflow-auto"
         style={{ maxHeight: "calc(100vh - 4rem)" }}
@@ -46,7 +49,17 @@ function App() {
             navigate("/entries");
           }}
         >
-          <QueueListIcon className="h-5 w-5" />
+          <div className="indicator">
+            {issueCount > 0 && (
+              <span
+                className="badge indicator-item badge-error badge-sm"
+                aria-label={`${issueCount} to check`}
+              >
+                {issueCount}
+              </span>
+            )}
+            <QueueListIcon className="h-5 w-5" />
+          </div>
           <span className="btm-nav-label">Entries</span>
         </button>
         <button

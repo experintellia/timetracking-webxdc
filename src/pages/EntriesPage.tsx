@@ -4,7 +4,8 @@ import {
   PowerIcon,
   StopIcon,
   TrashIcon,
-  VariableIcon,
+  ArrowUturnLeftIcon,
+  ExclamationTriangleIcon,
   EyeIcon,
   EyeSlashIcon,
   PlusIcon,
@@ -26,7 +27,14 @@ import {
 } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 
-import { useStore, TaskEntry, markEntryAsDeleted, endEntry } from "../store";
+import {
+  useStore,
+  TaskEntry,
+  markEntryAsDeleted,
+  restoreEntry,
+  endEntry,
+} from "../store";
+import { describeIssues } from "../issues";
 import { useNavigate } from "react-router-dom";
 
 enum EntryType {
@@ -39,6 +47,16 @@ type Daymarker = { id: string; type: EntryType.Daymarker; ts: number };
 export function EntriesPage() {
   const navigate = useNavigate();
   const raw_entries = useStore((store) => store.entries);
+  const isMe = useStore((store) => store.isMe);
+  const running = useStore((store) => store.running);
+  const issues = useStore((store) => store.issues);
+  const notes = useMemo(
+    () => describeIssues(issues, raw_entries),
+    [issues, raw_entries],
+  );
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  // when the last one is fixed, show everything again
+  const filterIssues = onlyIssues && issues.length > 0;
   const [showDeleted, setShowDeleted] = useState(false);
   const [showBreaks, setShowBreaks] = useState(
     localStorage.getItem("showBreaks") !== "false",
@@ -64,6 +82,9 @@ export function EntriesPage() {
       if ((!showDeleted && deleted) || (!showBreaks && is_break)) {
         continue;
       }
+      if (filterIssues && !notes.has(entry.id)) {
+        continue;
+      }
 
       if (entry.start > currentEndOfDay) {
         const newEndOfDay = DateTime.fromMillis(entry.start).endOf("day");
@@ -76,13 +97,11 @@ export function EntriesPage() {
         currentEndOfDay = newEndOfDay.toMillis();
       }
 
-      const newEntry = entry as TaskEntry & { type: EntryType.TaskEntry };
-      newEntry.type = EntryType.TaskEntry;
-      entries.push(newEntry);
+      entries.push({ ...entry, type: EntryType.TaskEntry });
     }
 
     return { entries, stickyIndexes };
-  }, [raw_entries, showDeleted, showBreaks]);
+  }, [raw_entries, showDeleted, showBreaks, filterIssues, notes]);
 
   const parentRef = useRef<HTMLDivElement | null>(null);
   const activeStickyIndexRef = useRef<number>(0);
@@ -194,10 +213,12 @@ export function EntriesPage() {
 
                         {showBreaks ? "Hide Breaks" : "Show Breaks"}
                       </button>
-                      <button onClick={() => navigate("/entries/create")}>
-                        <PlusIcon className="icon" />
-                        Manually Create Entry
-                      </button>
+                      {isMe && (
+                        <button onClick={() => navigate("/entries/create")}>
+                          <PlusIcon className="icon" />
+                          Manually Create Entry
+                        </button>
+                      )}
                     </div>
                   </Dialog.Panel>
                 </Transition.Child>
@@ -206,6 +227,22 @@ export function EntriesPage() {
           </Dialog>
         </Transition>
         <hr />
+        {issues.length > 0 && (
+          <button
+            className="flex w-full items-center bg-amber-100 p-2 text-start text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            onClick={() => setOnlyIssues(!filterIssues)}
+          >
+            <ExclamationTriangleIcon className="mr-2 w-5 shrink-0" />
+            <span className="grow">
+              {issues.length === 1
+                ? "1 thing to check"
+                : `${issues.length} things to check`}
+            </span>
+            <span className="underline">
+              {filterIssues ? "Show all entries" : "Show only these"}
+            </span>
+          </button>
+        )}
       </div>
       <div
         ref={parentRef}
@@ -264,6 +301,9 @@ export function EntriesPage() {
                   {entry.type === EntryType.TaskEntry && (
                     <Entry
                       entry={entry}
+                      canEdit={isMe}
+                      isRunning={entry.id === running?.id}
+                      notes={notes.get(entry.id)}
                       onEdit={(id: TaskEntry["id"]) =>
                         navigate(`/entries/${id}`)
                       }
@@ -290,9 +330,16 @@ function DayMarker({ ts }: { ts: number }) {
 
 function Entry({
   entry,
+  canEdit,
+  isRunning,
+  notes,
   onEdit,
 }: {
   entry: TaskEntry;
+  canEdit: boolean;
+  isRunning: boolean;
+  /** what is wrong with it */
+  notes?: string[];
   onEdit: (id: TaskEntry["id"]) => void;
 }) {
   const [showDeleteConfirmation, setShowDeleteConfirm] = useState(false);
@@ -305,7 +352,8 @@ function Entry({
     : null;
 
   let duration =
-    entry.duration &&
+    entry.duration !== undefined &&
+    entry.duration > 0 &&
     durationToHumanShort(Duration.fromDurationLike(entry.duration));
 
   const reallyDeleteEntry = () => {
@@ -314,7 +362,6 @@ function Entry({
   };
 
   const deleteEntry = () => {
-    // todo confirmation dialog
     setShowDeleteConfirm(true);
   };
   const stopEntry = () => {
@@ -323,25 +370,33 @@ function Entry({
   return (
     <div className={`p-1 flex entries-page-entry`}>
       <div className="flex flex-col mr-1" style={{ minWidth: "1.5rem" }}>
-        {!entry.end && (
+        {isRunning && (
           <PlayIcon className="m-0.5 w-5 text-green-800 dark:text-green-400" />
         )}
         {entry.is_break && <PowerIcon className="m-0.5 w-5" />}
         {entry.deleted && <TrashIcon className="m-0.5 w-5 text-red-800" />}
-        {entry.auto && <VariableIcon className="m-0.5 w-5" />}
+        {notes && (
+          <ExclamationTriangleIcon className="m-0.5 w-5 text-amber-700 dark:text-amber-400" />
+        )}
       </div>
       <div className="flex flex-col flex-grow justify-between">
         <div
           className={`${entry.deleted ? "text-red-800 line-through" : ""} ${
-            entry.end || entry.deleted
-              ? ""
-              : "text-green-800 dark:text-green-400"
+            isRunning ? "text-green-800 dark:text-green-400" : ""
           }`}
         >
           {entry.label}
         </div>
-        <div className="flex">
-          {!entry.duration && (
+        {notes?.map((note) => (
+          <div
+            key={note}
+            className="text-sm text-amber-700 dark:text-amber-400"
+          >
+            {note}
+          </div>
+        ))}
+        <div className={canEdit ? "flex" : "hidden"}>
+          {isRunning && (
             <button
               className="entries-page-entry-btn m-0.5"
               aria-label="stop entry"
@@ -366,11 +421,20 @@ function Entry({
               <TrashIcon className="mr-0.5 w-5" /> Delete
             </button>
           )}
+          {entry.deleted && (
+            <button
+              className="entries-page-entry-btn m-0.5"
+              aria-label="restore entry"
+              onClick={() => restoreEntry(entry.id)}
+            >
+              <ArrowUturnLeftIcon className="mr-0.5 w-5" /> Restore
+            </button>
+          )}
         </div>
       </div>
 
       <div
-        className={`flex flex-col items-end ${
+        className={`flex shrink-0 flex-col items-end whitespace-nowrap ${
           entry.deleted || entry.is_break
             ? " text-gray-400 dark:text-gray-500"
             : ""
@@ -379,7 +443,7 @@ function Entry({
         <div>{startTime}</div>
         <div className="border-r-4 pr-1 border-solid border-lime-400 dark:border-lime-500">
           {duration}
-          {!entry.duration && <UpdatingDurationSince startTS={entry.start} />}
+          {isRunning && <UpdatingDurationSince startTS={entry.start} />}
         </div>
         <div>{endTime || "..."}</div>
       </div>

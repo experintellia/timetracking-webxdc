@@ -1,6 +1,6 @@
 import { DateTime, Duration, WeekdayNumbers } from "luxon";
-import { TaskEntry } from "./store";
-import { WeekView } from "./components/StatsWeekView";
+import { writeOds } from "./core";
+import type { ImportedEntry, TaskEntry } from "./store";
 
 type SimonsBotFormatEntry = {
   /** date in DD.MM.YY example "01.03.23" */
@@ -126,16 +126,17 @@ export function import_from_simons_bot_format(data: SimonsBotFormatEntry[]) {
   }
 
   // convert to our task entry format
-  const entries: TaskEntry[] = [];
+  const entries: ImportedEntry[] = [];
 
   for (const data_entry of data) {
-    const entry: TaskEntry = {
+    const entry: ImportedEntry = {
       // generate a deteministic fake label from data
       id: `import-${data_entry.label}-${data_entry.start}-${data_entry.day}`,
       label: data_entry.label,
       start: simons_bot_format
         .parseStartDate(data_entry.day, data_entry.start)
         .toMillis(),
+      isBreak: false,
     };
 
     if (data_entry.end !== "?") {
@@ -144,16 +145,15 @@ export function import_from_simons_bot_format(data: SimonsBotFormatEntry[]) {
         .toMillis();
       // console.log(entry.end, entry.start);
 
-      entry.duration = entry.end - entry.start;
-      if (entry.duration < 0) {
+      const duration = entry.end - entry.start;
+      if (duration < 0) {
         console.log(
           "import: skipped entry with negative duration: ",
-          entry.duration,
+          duration,
           entry,
         );
         continue;
-      } else if (entry.duration === 0) {
-        entry.duration = Duration.fromObject({ minute: 1 }).toMillis();
+      } else if (duration === 0) {
         entry.end = DateTime.fromMillis(entry.start)
           .plus({ minute: 1 })
           .toMillis();
@@ -196,11 +196,6 @@ export function export_to_simons_bot_format(data: TaskEntry[]) {
   });
 }
 
-export type ExportFormat = {
-  format_version: number;
-  [key: string]: any;
-};
-
 export type ExportFormatVersion1 = {
   what: "timetracking Webxdc data";
   format_version: 1;
@@ -242,29 +237,11 @@ export function export_own_format(content: TaskEntryVersion1[]) {
   });
 }
 
-export function import_own_format(rawdata: ExportFormat) {
-  // check if has version field and check if we support the version
-  if (typeof rawdata.format_version !== "number") {
-    throw new Error("unknown format");
-  } else if (rawdata.format_version > 1) {
-    throw new Error(
-      `format_version ${rawdata.format_version} is not supported yet, please try to get a newer version of this xdc`,
-    );
-  }
-  // (if it is higher than supported versions alert the user)
-  const data = rawdata as ExportFormatVersion1;
-  // validate fields
-  if (
-    !data.content.every((entry) => {
-      return (
-        typeof entry.id === "string" &&
-        typeof entry.label === "string" &&
-        typeof entry.start === "number"
-      );
-    })
-  ) {
-    throw new Error("Some Entries are invalid");
-  }
-  // convert (no conversion needed on this special case)
-  return data.content;
+export function export_spreadsheet(rows: Parameters<typeof writeOds>[0]) {
+  window.webxdc.sendToChat({
+    file: {
+      name: `timetracking_${DateTime.now().toFormat("yyyy-MM-dd")}.ods`,
+      blob: new Blob([writeOds(rows) as BlobPart]),
+    },
+  });
 }

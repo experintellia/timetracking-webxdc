@@ -30,7 +30,8 @@ import { TaskDistributionPie } from "../components/StatsTaskDistribution";
 export function StatisticsPage() {
   const now = DateTime.now();
   const currentYear = now.year;
-  const currentWeek = now.weekNumber;
+  // a week around New Year can belong to another year than the day
+  const lastWeek = now.minus({ weeks: 1 });
   const currentMonth = now.month;
   const navigate = useNavigate();
 
@@ -115,8 +116,11 @@ export function StatisticsPage() {
       </div>
       {timePerDayMode === "week" && (
         <>
-          <WeekView year={currentYear} week_number={currentWeek} />
-          <WeekView year={currentYear} week_number={currentWeek - 1} />
+          <WeekView year={now.weekYear} week_number={now.weekNumber} />
+          <WeekView
+            year={lastWeek.weekYear}
+            week_number={lastWeek.weekNumber}
+          />
         </>
       )}
       {timePerDayMode === "month" && (
@@ -197,7 +201,7 @@ function ActivityMap() {
   };
   const [data, setData] = useState<dataType[] | null>(null);
 
-  const entries = useStore((store) => store.getTrackedEntries());
+  const entries = useStore((store) => store.trackedEntries);
 
   const [timeSpan] = useState([
     DateTime.now()
@@ -205,11 +209,8 @@ function ActivityMap() {
       .toMillis(),
     DateTime.now().endOf("day").toMillis(),
   ]);
-  console.log(entries.length);
 
   useEffect(() => {
-    console.log(entries.length, timeSpan[0], timeSpan[1]);
-
     // idea for later: move work into webworker?
     setData(null);
 
@@ -248,10 +249,9 @@ function ActivityMap() {
 
       working_day = working_day.plus({ days: 1 });
     }
-    console.log(dataEntries);
 
     setData(dataEntries);
-  }, [`${entries.length}`, timeSpan[0], timeSpan[1]]);
+  }, [entries, timeSpan[0], timeSpan[1]]);
 
   const { options, chartData } = useMemo(() => {
     const scales: any = {

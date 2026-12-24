@@ -15,7 +15,7 @@ export function MonthView({ year, month }: { year: number; month: number }) {
   };
   const [data, setData] = useState<DataEntry[] | null>(null);
   const [total, setTotal] = useState<Duration>(Duration.fromMillis(0));
-  const entries = useStore((store) => store.getTrackedEntries());
+  const entries = useStore((store) => store.trackedEntries);
 
   const [timeSpan] = useState([
     DateTime.fromObject({ year, month }).startOf("day").toMillis(),
@@ -27,8 +27,6 @@ export function MonthView({ year, month }: { year: number; month: number }) {
   // console.log(entries.length);
 
   useEffect(() => {
-    console.log(entries.length, timeSpan[0], timeSpan[1]);
-
     // idea for later: move work into webworker?
     setData(null);
 
@@ -82,7 +80,7 @@ export function MonthView({ year, month }: { year: number; month: number }) {
         "minutes",
       ),
     );
-  }, [`${entries.length}`, timeSpan[0], timeSpan[1]]);
+  }, [entries, timeSpan[0], timeSpan[1]]);
 
   const now = DateTime.now();
   const isCurrentMonth = now.month === month && now.year === year;
