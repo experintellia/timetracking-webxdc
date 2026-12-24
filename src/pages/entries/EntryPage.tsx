@@ -163,13 +163,15 @@ function EntryEditForm({
         throw new Error("entry is undefined, this should not happen");
       }
       const updated_properties: Parameters<typeof editEntry>[1] = {};
-      if (entry.label !== newValues.label) {
+      // only what the user changed here: another device may have changed the rest
+      // while the form was open
+      if (dirtyFields.label && entry.label !== newValues.label) {
         updated_properties.label = newValues.label;
       }
-      if (entry.is_break !== newValues.isBreak) {
+      if (dirtyFields.isBreak && !!entry.is_break !== newValues.isBreak) {
         updated_properties.isBreak = newValues.isBreak;
       }
-      if (newValues.start) {
+      if (dirtyFields.start && newValues.start) {
         if (
           dateTimeToInputDateString(DateTime.fromMillis(entry.start)) !=
           newValues.start
@@ -180,7 +182,7 @@ function EntryEditForm({
           updated_properties.start = converted_start.toMillis();
         }
       }
-      if (newValues.end) {
+      if (dirtyFields.end && newValues.end) {
         if (
           dateTimeToInputDateString(DateTime.fromMillis(entry.end || 0)) !=
           newValues.end

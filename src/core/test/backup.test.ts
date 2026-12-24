@@ -52,6 +52,7 @@ describe("backups of the old app", () => {
     expect(a.import(entries, "me", T0 + 1)).toEqual({
       messages: [],
       added: 0,
+      completed: 0,
       skipped: 10,
     });
     expect(view(a)).toBe(before);
@@ -159,6 +160,54 @@ describe("backups of the old app", () => {
     expect(readBackups([cut]).entries[0]!.end).toBeUndefined();
     const usual = backup([{ ...e, start: end - HOUR, end: end - 1 }]);
     expect(readBackups([usual]).entries[0]!.end).toBe(end - 1);
+  });
+
+  test("months imported one after the other are joined as well", () => {
+    const month = new Date(2026, 1, 1).getTime();
+    const id = "over midnight";
+    const january = backup([
+      { id, label: "x", start: month - 2 * HOUR, end: month - 1 },
+    ]);
+    const february = backup([
+      { id, label: "x", start: month, end: month + HOUR },
+    ]);
+    for (const files of orders([january, february])) {
+      const a = device("a");
+      const b = device("b");
+      const messages = files.flatMap((file) => {
+        const result = a.import(readBackups([file]).entries, "me", T0);
+        expect(result.added + result.completed).toBe(1);
+        return result.messages;
+      });
+      expect(a.entries()).toMatchObject([
+        { start: month - 2 * HOUR, end: month + HOUR },
+      ]);
+      deliver(b, messages.reverse());
+      expect(view(b)).toBe(view(a));
+      // and once more changes nothing
+      for (const file of files)
+        expect(
+          a.import(readBackups([file]).entries, "me", T0).messages,
+        ).toEqual([]);
+    }
+  });
+
+  test("a missing end from a backup never replaces what the user did", () => {
+    const start = T0 - 5 * HOUR;
+    const open = readBackups([backup([{ id: "1", label: "x", start }])]);
+    const ended = readBackups([
+      backup([{ id: "1", label: "x", start, end: start + HOUR }]),
+    ]);
+    const a = device("a");
+    a.import(open.entries, "me", T0);
+    a.stop("1", T0, T0);
+    a.import(ended.entries, "me", T0 + 1);
+    expect(a.entry("1")!.end).toBe(T0);
+    a.change("1", { end: null }, T0 + 2);
+    a.import(ended.entries, "me", T0 + 3);
+    expect(a.entry("1")!.end).toBeUndefined();
+    a.delete("1", T0 + 4);
+    expect(a.import(ended.entries, "me", T0 + 5).skipped).toBe(1);
   });
 
   test("a timer that was still running stays open", () => {

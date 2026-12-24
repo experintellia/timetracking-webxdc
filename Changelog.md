@@ -26,6 +26,8 @@
 - Over and undertime for a quarter, a year or all time, when there is a monthly goal
 - Backups keep goals, settings and confirmed lengths. The original app can still read them.
 - The import tells you how many entries were added
+- Backups of single months can be imported one after the other, entries over the end of a month are joined
+- A break or task that you add while a timer runs interrupts the timer, instead of making it look forgotten
 - Faster with many entries: the screens are worked out once per change instead of several times
 - Works on phones with an older browser engine (Chrome 89 or newer)
 - fix: an entry could be saved without a name
