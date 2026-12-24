@@ -15,7 +15,7 @@ const maxMonths = 1200;
 export function DaysInMonthsPage() {
   // get oldest entry
   const oldest_entry_start = useStore((store) =>
-    arrayMin(store.getTrackedEntries().map((t) => t.start)),
+    arrayMin(store.trackedEntries.map((t) => t.start)),
   );
 
   const { months } = useMemo(() => {

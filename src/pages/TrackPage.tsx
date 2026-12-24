@@ -64,11 +64,11 @@ function QuickStartTask({
 
 function OpenTask({
   entry,
-  isLatest,
+  isRunning,
   onClickOnFailedToEnd,
 }: {
   entry: TaskEntry;
-  isLatest: boolean;
+  isRunning: boolean;
   onClickOnFailedToEnd: () => void;
 }) {
   return (
@@ -81,10 +81,10 @@ function OpenTask({
         <button className="btn" onClick={onClickOnFailedToEnd}>
           Failed to end?
         </button>
-        {/* only the latest current running task shows normal stop button,
+        {/* only the running task shows normal stop button,
         other tasks only allow ending via "failed to end"
           as normally multiple tasks are not allowed at the same time */}
-        {isLatest && (
+        {isRunning && (
           <button className="btn-error btn" onClick={() => endEntry(entry.id)}>
             <StopIcon className="mr-0.5 w-5" />
             Stop
@@ -119,9 +119,9 @@ const timeRanges: { label: string; get: () => Range }[] = [
 ];
 
 export function TrackPage() {
-  const open_entries = useStore((state) => state.getOpenEntries());
-  const lastEntry: TaskEntry | undefined =
-    open_entries[open_entries.length - 1];
+  const open_entries = useStore((state) => state.openEntries);
+  const running = useStore((state) => state.running);
+  const isMe = useStore((state) => state.isMe);
   const labelRef = useRef<HTMLInputElement>(null);
   const hide_track_page_stats =
     localStorage.getItem("hide_track_page_stats") === "true";
@@ -168,7 +168,7 @@ export function TrackPage() {
     };
   }, [timeRange.index]);
 
-  const quick_tasks = useStore.getState().getSortedUniqueLabels();
+  const quick_tasks = useStore((state) => state.labels);
   const time_spent_today = useStore
     .getState()
     .getTimeSpendByLabel(...timeRange.range);
@@ -183,6 +183,15 @@ export function TrackPage() {
     } else {
       quick_tasks_other.push(task);
     }
+  }
+
+  if (!isMe) {
+    return (
+      <p className="p-4">
+        You are looking at the times of someone else. Choose yourself at the top
+        to track your own time.
+      </p>
+    );
   }
 
   // userAgentData is only available on chromium based browsers https://developer.mozilla.org/en-US/docs/Web/API/Navigator/userAgentData
@@ -244,7 +253,7 @@ export function TrackPage() {
                   label={task.label}
                   timeSpend={timeSpend}
                   timeSpendRefreshTS={time_spent_today_fetch_time}
-                  activeTask={lastEntry}
+                  activeTask={running}
                 />
               );
             })}
@@ -260,7 +269,7 @@ export function TrackPage() {
                   label={task.label}
                   timeSpend={Duration.fromMillis(0)}
                   timeSpendRefreshTS={time_spent_today_fetch_time}
-                  activeTask={lastEntry}
+                  activeTask={running}
                 />
               );
             })}
@@ -275,11 +284,11 @@ export function TrackPage() {
             : {}
         }
       >
-        {open_entries.map((entry, index) => (
+        {open_entries.map((entry) => (
           <OpenTask
             key={entry.id}
             entry={entry}
-            isLatest={index === open_entries.length - 1}
+            isRunning={entry.id === running?.id}
             onClickOnFailedToEnd={openFailedToEndDialog.bind(null, entry)}
           />
         ))}
@@ -376,7 +385,7 @@ function FailedToEndDialog({
   };
 
   const onTurnEntryIntoBreak = () => {
-    endEntry(entry.id, undefined, false, true);
+    endEntry(entry.id, undefined, true);
     onClose();
   };
 

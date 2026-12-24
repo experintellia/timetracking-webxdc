@@ -1,7 +1,6 @@
-import { DateTime } from "luxon";
-import { useStore } from "../store";
+import { getMissing, useStore } from "../store";
 
-// shows action history and some internal stats
+// shows some internal stats
 export function DebugPage() {
   const store = useStore();
 
@@ -23,8 +22,8 @@ export function DebugPage() {
           <code className="rounded bg-slate-300 p-1">window.store()</code>{" "}
           object and{" "}
           <code className="rounded bg-slate-300 p-1">window.actions</code> for
-          sending updates in your dev console. Besides that you can find the
-          complete action log and some internal stats on this page:
+          sending updates in your dev console. Besides that you can find some
+          internal stats on this page:
         </p>
 
         <table>
@@ -39,27 +38,14 @@ export function DebugPage() {
             </tr>
             <tr>
               <td>Unique Labels:</td>
-              <td>{Object.keys(store.labels).length}</td>
+              <td>{store.labels.length}</td>
+            </tr>
+            <tr>
+              <td>Missing Updates:</td>
+              <td>{JSON.stringify(getMissing())}</td>
             </tr>
           </tbody>
         </table>
-      </div>
-      <div>
-        {[...store.actionHistory].reverse().map((ah) => (
-          <div className="m-2" key={ah.who + ah.when + ah.id}>
-            {DateTime.fromMillis(ah.when).toLocaleString(
-              DateTime.DATETIME_SHORT,
-            )}
-            : {ah.who}: {ah.what}{" "}
-            {ah.id ? (
-              <div className="inline-block rounded border border-solid border-slate-400">
-                Entry: {ah.id}
-              </div>
-            ) : (
-              ""
-            )}
-          </div>
-        ))}
       </div>
     </div>
   );

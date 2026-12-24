@@ -5,13 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { AlertDialog } from "../../components/AlertDialog";
 import { createEntry, useStore } from "../../store";
-
-const inputDateStringToDateTime = (datetime_string: string) => {
-  const [dateString, timeString] = datetime_string.split("T");
-  const date = DateTime.fromFormat(dateString, "yyyy-MM-dd");
-  const { hour, minute } = DateTime.fromFormat(timeString, "T");
-  return date.plus(Duration.fromObject({ hour, minute }));
-};
+import { inputDateStringToDateTime } from "../../util";
 
 export function CreateEntryPage() {
   const navigate = useNavigate();
@@ -109,7 +103,7 @@ export function CreateEntryPage() {
     setValue("end", getValues().start);
   };
 
-  const quick_tasks = useStore.getState().getSortedUniqueLabels();
+  const quick_tasks = useStore((state) => state.labels);
 
   const registerLabel = register("label", { required: true });
 

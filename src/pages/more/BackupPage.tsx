@@ -1,12 +1,13 @@
 import { DateTime } from "luxon";
 import { useEffect, useRef, useState } from "react";
-import { importEntries, useStore } from "../../store";
-import { getEntriesInTimeframeCutToIt } from "../../entryMaths";
+import { readBackups } from "../../core";
+import { getSpans, importEntries, useStore } from "../../store";
+import { getEntriesTouchingTimeframe } from "../../entryMaths";
 import {
   export_own_format,
+  export_spreadsheet,
   export_to_simons_bot_format,
   import_from_simons_bot_format,
-  import_own_format,
 } from "../../imex";
 import { useNavigate } from "react-router-dom";
 import { AlertDialog } from "../../components/AlertDialog";
@@ -16,32 +17,49 @@ export function BackupPage() {
   const devModeActive = localStorage.getItem("devmode") === "true" || false;
 
   const monthsWithEntries = useStore((s) => s.monthsWithEntries);
-  const exportDisabled = useStore((s) => s.entries.length === 0);
+  const exportDisabled = useStore((s) => s.entries.every((e) => e.deleted));
+
+  const people = useStore((s) => s.people);
+  const person = useStore((s) => s.person);
+  const isMe = useStore((s) => s.isMe);
+  const [importOwner, setImportOwner] = useState(people[0].id);
+  const [message, setMessage] = useState<string | null>(null);
 
   const importFiles = async (format: "BotFormat" | "AppFormat") => {
-    let files = await window.webxdc.importFiles({
+    const files = await window.webxdc.importFiles({
       extensions: [".json"],
       mimeTypes: ["text/json"],
       multiple: true,
     });
-    for (const file of files) {
-      try {
-        let data = JSON.parse(await file.text());
-        let entries;
-        // IDEA: check/guess format, then we'd only need one button
-        if (format === "BotFormat") {
-          entries = import_from_simons_bot_format(data);
-        } else if (format === "AppFormat") {
-          entries = import_own_format(data);
-        }
-        entries && importEntries(entries);
-        // todo show sucess to user? how many entries were imported?
-      } catch (error) {
-        console.error("import error", error);
-        // todo show error to user?
-      }
+    if (files.length === 0) return;
+    try {
+      const texts = await Promise.all(files.map((file) => file.text()));
+      // IDEA: check/guess format, then we'd only need one button
+      const { entries, broken } =
+        format === "AppFormat"
+          ? readBackups(texts)
+          : {
+              entries: texts.flatMap((text) =>
+                import_from_simons_bot_format(JSON.parse(text)),
+              ),
+              broken: 0,
+            };
+      const { added, skipped } = importEntries(entries, importOwner);
+      setMessage(
+        [
+          `Imported ${added} entries.`,
+          skipped && `${skipped} were already here.`,
+          broken && `${broken} could not be read.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    } catch (error) {
+      console.error("import error", error);
+      setMessage(
+        `Nothing was imported. ${error instanceof Error ? error.message : error}`,
+      );
     }
-    useStore.getState().refreshMonthsWithEntry();
   };
 
   type exportRange = { label: string; range: string | "All" };
@@ -68,27 +86,33 @@ export function BackupPage() {
     setExportRanges([{ label: "Everything", range: "All" }, ...ranges]);
   }, [monthsWithEntries]);
 
-  const exportData = (format: "BotFormat" | "AppFormat") => {
+  const getRange = (): [start: number, end: number] => {
     const selection = rangeSelection.current?.value;
     if (!selection) {
       throw new Error("no selection");
     }
-    const all_entries = useStore.getState().entries;
-    let my_entries = all_entries;
-    if (selection !== "All") {
-      const [start, end] = selection.split(":").map(Number);
-      my_entries = getEntriesInTimeframeCutToIt(my_entries, start, end);
-    }
+    if (selection === "All") return [-Infinity, Infinity];
+    const [start, end] = selection.split(":").map(Number);
+    return [start, end];
+  };
 
+  const exportData = (format: "BotFormat" | "AppFormat") => {
+    // whole entries, so that importing single months gives the same entries again
+    const entries = getEntriesTouchingTimeframe(
+      useStore.getState().entries.filter(({ deleted }) => !deleted),
+      ...getRange(),
+    );
     if (format === "BotFormat") {
-      export_to_simons_bot_format(my_entries);
+      export_to_simons_bot_format(entries);
     } else if (format === "AppFormat") {
-      export_own_format(my_entries);
+      export_own_format(entries);
     }
   };
 
-  const [whyIsMyMonthMissingShown, setWhyIsMyMonthMissingShown] =
-    useState<boolean>(false);
+  const exportSpreadsheet = () => {
+    const [start, end] = getRange();
+    export_spreadsheet(getSpans(start, end));
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -111,6 +135,22 @@ export function BackupPage() {
             here in the future.
           </p>
           <h1 className="py-1 text-xl">Import</h1>
+          {people.length > 1 && (
+            <label className="label">
+              <span className="label-text">Whose entries are they?</span>
+              <select
+                className="select-bordered select"
+                value={importOwner}
+                onChange={(ev) => setImportOwner(ev.target.value)}
+              >
+                {people.map(({ id, name }, i) => (
+                  <option key={id} value={id}>
+                    {i === 0 ? `${name} (me)` : name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
             className="basic-btn"
             onClick={importFiles.bind(null, "AppFormat")}
@@ -126,6 +166,12 @@ export function BackupPage() {
             </button>
           )}
           <h1 className="py-1 text-xl">Export</h1>
+          {!isMe && (
+            <p>
+              This exports the entries of{" "}
+              {people.find((p) => p.id === person)?.name}.
+            </p>
+          )}
 
           <div className="form-control w-full max-w-xs">
             <label className="label">
@@ -140,16 +186,6 @@ export function BackupPage() {
                 </option>
               ))}
             </select>
-
-            <label className="label">
-              <span className="label-text-alt"></span>
-              <span
-                className="label-text-alt underline"
-                onClick={() => setWhyIsMyMonthMissingShown(true)}
-              >
-                why is my month not shown?
-              </span>
-            </label>
           </div>
           <button
             className="basic-btn"
@@ -157,6 +193,13 @@ export function BackupPage() {
             disabled={exportDisabled}
           >
             Export Backup
+          </button>
+          <button
+            className="basic-btn"
+            onClick={exportSpreadsheet}
+            disabled={exportDisabled}
+          >
+            Export Spreadsheet (.ods)
           </button>
           {devModeActive && (
             <button
@@ -176,13 +219,8 @@ export function BackupPage() {
           </p>
         </div>
       </div>
-      {whyIsMyMonthMissingShown && (
-        <AlertDialog
-          onClose={() => setWhyIsMyMonthMissingShown(false)}
-          title={"Why is my month not shown?"}
-          message={`Restart the app if your month is not shown,
-If that does not help check in the entries tab if there are any entries in the month you want to export.`}
-        />
+      {message && (
+        <AlertDialog onClose={() => setMessage(null)} message={message} />
       )}
     </div>
   );

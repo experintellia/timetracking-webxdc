@@ -1,0 +1,26 @@
+import { useStore } from "../store";
+
+/** Only shown when several people track their time in this chat. */
+export function PersonSwitcher() {
+  const people = useStore((s) => s.people);
+  const person = useStore((s) => s.person);
+  const setPerson = useStore((s) => s.setPerson);
+
+  if (people.length < 2) return null;
+  return (
+    <label className="flex shrink-0 items-center bg-gray-100 p-2 dark:bg-stone-700">
+      <span className="pr-2">Showing</span>
+      <select
+        className="select select-bordered select-sm grow py-0"
+        value={person}
+        onChange={(ev) => setPerson(ev.target.value)}
+      >
+        {people.map(({ id, name }, i) => (
+          <option key={id} value={id}>
+            {i === 0 ? `${name} (me)` : name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

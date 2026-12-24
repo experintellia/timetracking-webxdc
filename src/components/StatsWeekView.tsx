@@ -21,7 +21,7 @@ export function WeekView({
   };
   const [data, setData] = useState<DataEntry[] | null>(null);
   const [total, setTotal] = useState<Duration>(Duration.fromMillis(0));
-  const entries = useStore((store) => store.getTrackedEntries());
+  const entries = useStore((store) => store.trackedEntries);
 
   const [timeSpan] = useState([
     DateTime.fromObject({ weekYear: year, weekNumber: week_number })
@@ -35,8 +35,6 @@ export function WeekView({
   // console.log(entries.length);
 
   useEffect(() => {
-    console.log(entries.length, timeSpan[0], timeSpan[1]);
-
     // idea for later: move work into webworker?
     setData(null);
 
@@ -73,7 +71,6 @@ export function WeekView({
 
       working_day = working_day.plus({ days: 1 });
     }
-    console.log(dataEntries);
 
     // workaround remove last entry if it's over one week
     if (dataEntries.length > 7) {
@@ -88,10 +85,10 @@ export function WeekView({
         "minutes",
       ),
     );
-  }, [`${entries.length}`, timeSpan[0], timeSpan[1]]);
+  }, [entries, timeSpan[0], timeSpan[1]]);
 
   const now = DateTime.now();
-  const isCurrentWeek = now.weekNumber === week_number && now.year === year;
+  const isCurrentWeek = now.weekNumber === week_number && now.weekYear === year;
   const caption = `${year} Week ${week_number} ${
     isCurrentWeek ? " (This Week)" : ""
   }`;

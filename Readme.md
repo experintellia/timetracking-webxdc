@@ -4,13 +4,15 @@
 | ---------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- |
 | ![screenshot of the track screen](./README-ASSETS/TrackPage.png) | ![screenshot of the entries screen](./README-ASSETS/EntriesPage.png) | ![screenshot of the statistics screen](./README-ASSETS/StatsPage.png) | ![screenshot of the more screen](./README-ASSETS/MorePage.png) |
 
-This is a simple timetracking webxdc app, it meant to be used by one user. Later there could be a fork of this app or a build flavor that supports multiple concurent users.
+This is a simple timetracking webxdc app, and a fork of [Simon-Laux/timetracking-webxdc](https://github.com/Simon-Laux/timetracking-webxdc).
 
-You can send it to youself in the saved messages and timetrack across multiple devices, if you use different accounts on your devices, you could make a group and use it there on all your devices.
+You can send it to youself in the saved messages and timetrack across multiple devices. In a group, everyone has their own log, and you can switch between people. If you use different accounts on your devices, link them under More > Options, so that they count as one person.
 
 It's timetracking on multiple devices, but without the need for a cloud.
 
 ## Developing
+
+The syncing and the rules of time tracking are in [src/core](./src/core/README.md), separate from the screens.
 
 We use `yarn` as packagemanger, node version `18` and `prettier` for formatting. We recommend using a node version manager like [nvm](https://github.com/nvm-sh/nvm) or [fnm](https://github.com/Schniz/fnm).
 

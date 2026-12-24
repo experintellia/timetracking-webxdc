@@ -24,7 +24,7 @@ export function QuickStats() {
     last_month: Duration;
   };
 
-  const entries = useStore((s) => s.getTrackedEntries());
+  const entries = useStore((s) => s.trackedEntries);
 
   const [stats, setStats] = useState<Stats>();
   useEffect(() => {

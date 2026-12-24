@@ -1,7 +1,11 @@
-import { UserPlusIcon } from "@heroicons/react/24/outline";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { setDocumentTitle, useStore } from "../../store";
+import {
+  getAccountLinks,
+  linkAccount,
+  setDocumentTitle,
+  useStore,
+} from "../../store";
 
 export function OptionsPage() {
   const navigate = useNavigate();
@@ -32,6 +36,7 @@ export function OptionsPage() {
             />
           </label>
           <DocumentTitleOption />
+          <LinkedAccounts />
         </div>
       </div>
     </div>
@@ -58,5 +63,70 @@ function DocumentTitleOption() {
         Update Title
       </button>
     </label>
+  );
+}
+
+/** For people who use a different account on each of their devices. */
+function LinkedAccounts() {
+  const people = useStore((state) => state.people);
+  const { requests, waiting, linked, nameOf } = getAccountLinks();
+  const [other, setOther] = useState("");
+  const others = people
+    .slice(1)
+    .filter(({ id }) => !requests.includes(id) && !waiting.includes(id));
+
+  const row = (id: string, text: string, button: string, link: boolean) => (
+    <div key={id} className="flex items-center py-1">
+      <span className="grow">
+        {nameOf(id)} {text}
+      </span>
+      <button className="btn btn-sm" onClick={() => linkAccount(id, link)}>
+        {button}
+      </button>
+    </div>
+  );
+
+  return (
+    // open when an answer is needed
+    <details className="p-1" open={requests.length > 0}>
+      <summary className="label-text cursor-pointer">
+        Advanced: my other accounts
+      </summary>
+      <p className="py-2 text-sm">
+        If you use this app with different accounts, link them here to see their
+        times as one person. Both accounts have to confirm the link. An account
+        appears here once it has an entry.
+      </p>
+      {linked.map((id) => row(id, "is linked", "Unlink", false))}
+      {waiting.map((id) => row(id, "has to confirm", "Cancel", false))}
+      {requests.map((id) => row(id, "says this is also you", "Confirm", true))}
+      {others.length > 0 && (
+        <div className="flex items-center py-1">
+          <select
+            className="select select-bordered select-sm mr-2 grow py-0"
+            aria-label="account"
+            value={other}
+            onChange={(ev) => setOther(ev.target.value)}
+          >
+            <option value="">Choose an account</option>
+            {others.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn btn-sm"
+            disabled={!other}
+            onClick={() => {
+              linkAccount(other, true);
+              setOther("");
+            }}
+          >
+            This is also me
+          </button>
+        </div>
+      )}
+    </details>
   );
 }

@@ -12,7 +12,7 @@ const maxWeeks = 5100;
 export function DaysInWeeksPage() {
   // get oldest entry
   const oldest_entry_start = useStore((store) =>
-    arrayMin(store.getTrackedEntries().map((t) => t.start)),
+    arrayMin(store.trackedEntries.map((t) => t.start)),
   );
 
   const { weeks } = useMemo(() => {
@@ -29,7 +29,7 @@ export function DaysInWeeksPage() {
         break;
       }
       weeks.push({
-        year: pointer.year,
+        year: pointer.weekYear,
         weekNumber: pointer.weekNumber,
         key: String(pointer.toMillis()),
       });

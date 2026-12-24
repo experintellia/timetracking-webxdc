@@ -1,0 +1,13 @@
+export { connect, type Webxdc } from "./connect";
+export { SyncCore, settings } from "./core";
+export type { Message } from "./format";
+export { readBackups } from "./old-format";
+export * from "./time";
+export {
+  Tracker,
+  type Entry,
+  type Issue,
+  type NewEntry,
+  type Person,
+} from "./tracker";
+export { writeOds } from "./ods";

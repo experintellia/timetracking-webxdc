@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 // taken from https://blog.logrocket.com/react-suspense-data-fetching/#how-to-use-suspense
 /** convert promise to suspend */
 export function wrapPromise<T>(promise: Promise<T>) {
@@ -39,3 +40,11 @@ export function arrayMin(arr: number[]) {
   }
   return min;
 }
+
+/** Value of a `datetime-local` input. */
+export const dateTimeToInputDateString = (time: DateTime) =>
+  time.toFormat("yyyy-MM-dd'T'HH:mm");
+
+/** Reads the value of a `datetime-local` input, also right on days when the clocks change. */
+export const inputDateStringToDateTime = (value: string) =>
+  DateTime.fromISO(value);
