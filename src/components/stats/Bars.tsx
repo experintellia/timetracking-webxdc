@@ -5,11 +5,23 @@ import { describeBar, describePeriod } from "./period";
 const HOUR = 3_600_000;
 
 /** A round number of hours at or above the longest bar. */
-function scaleTop(max: number): number {
+export function scaleTop(max: number): number {
   const hours = max / HOUR;
   for (const step of [1, 2, 4, 8, 12, 16, 24]) if (hours <= step) return step;
   const size = 10 ** Math.floor(Math.log10(hours));
   return [1, 2, 3, 4, 5, 6, 8, 10].find((n) => n * size >= hours)! * size;
+}
+
+/** Labels that fit next to each other: all of them, or every few. */
+export function barLabels(bars: Period[], unit: Unit): string[] {
+  const every = Math.ceil(bars.length / 12);
+  return bars.map((bar, i) => {
+    if (unit === "day" && bars.length > 7) {
+      const day = new Date(bar.from).getDate();
+      return day % 5 === 0 ? String(day) : "";
+    }
+    return i % every === 0 ? describeBar(bar, unit) : "";
+  });
 }
 
 /** Columns with the time of each part of a period. Tapping one selects it. */
@@ -27,16 +39,7 @@ export function Bars({
   onSelect: (index: number | null) => void;
 }) {
   const top = scaleTop(Math.max(...times));
-  // labels that fit next to each other: all of them, or every few
-  const every = Math.ceil(bars.length / 12);
-  const labelOf = (bar: Period, i: number) =>
-    unit === "day" && bars.length > 7
-      ? new Date(bar.from).getDate() % 5 === 0
-        ? String(new Date(bar.from).getDate())
-        : ""
-      : i % every === 0
-        ? describeBar(bar, unit)
-        : "";
+  const labels = barLabels(bars, unit);
 
   return (
     <div className="chart px-3 pt-2">
@@ -82,7 +85,7 @@ export function Bars({
             key={bar.from}
             className="flex min-w-0 flex-1 justify-center whitespace-nowrap"
           >
-            <span>{labelOf(bar, i)}</span>
+            <span>{labels[i]}</span>
           </span>
         ))}
       </div>

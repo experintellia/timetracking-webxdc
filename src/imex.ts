@@ -246,20 +246,29 @@ export function export_own_format(
   });
 }
 
+const fileName = (project: string, ending: string) => {
+  // characters that some systems do not allow in file names
+  const name = project.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").slice(0, 60);
+  return `timetracking_${name && name + "_"}${DateTime.now().toFormat("yyyy-MM-dd")}.${ending}`;
+};
+
 /** Sends the time of one person, or of one of their projects, to a chat. */
 export function export_table(
   format: "ods" | "csv",
   rows: Parameters<typeof writeOds>[0],
   project = "",
 ) {
-  // characters that some systems do not allow in file names
-  const name = project.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").slice(0, 60);
   window.webxdc.sendToChat({
     file: {
-      name: `timetracking_${name && name + "_"}${DateTime.now().toFormat("yyyy-MM-dd")}.${format}`,
+      name: fileName(project, format),
       ...(format === "ods"
         ? { blob: new Blob([writeOds(rows, project) as BlobPart]) }
         : { plainText: writeCsv(rows, project) }),
     },
   });
 }
+
+export const export_picture = (blob: Blob, project: string) =>
+  window.webxdc.sendToChat({
+    file: { name: fileName(project, "png"), blob },
+  });

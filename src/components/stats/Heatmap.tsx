@@ -18,13 +18,14 @@ const CELL = 13;
 const LEFT = 26;
 const TOP = 14;
 
-const shade = (ms: number) => {
+export const shade = (ms: number) => {
   if (ms < 60_000) return "var(--chart-empty)";
   const step = LIMITS.findIndex((hours) => ms <= hours * HOUR);
   return `var(--chart-heat-${(step < 0 ? LIMITS.length : step) + 1})`;
 };
 
-const weekday = (time: number) => (new Date(time).getDay() + 6) % 7;
+/** 0 is Monday. */
+export const weekday = (time: number) => (new Date(time).getDay() + 6) % 7;
 
 /** How much was worked on each day of a year. */
 export function Heatmap({
