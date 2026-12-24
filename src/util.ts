@@ -59,3 +59,6 @@ export const quickDurations = (ms: number): number[] =>
     .map((minutes) => minutes * 60_000)
     .filter((duration) => duration < ms)
     .slice(-3);
+
+/** built with `yarn build:web`, see the folder web */
+export const isWebsite = import.meta.env.MODE === "web";

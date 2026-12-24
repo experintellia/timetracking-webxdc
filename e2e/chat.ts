@@ -1,22 +1,8 @@
 // A chat with the built app on several devices, each one in its own browser profile.
-import { readFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import path from "node:path";
-import {
-  launch,
-  type Browser,
-  type BrowserContext,
-  type Page,
-} from "puppeteer-core";
-
-const DIST = path.resolve(import.meta.dirname, "../dist");
-const TYPES: Record<string, string> = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".png": "image/png",
-};
+import type { Browser, BrowserContext, Page } from "puppeteer-core";
+import { click, fill, launchChrome, sees, serve, textOf } from "./page";
 
 /** `window.webxdc`, as far as the app uses it. The functions with __ are in `Device`. */
 const WEBXDC = `
@@ -64,28 +50,8 @@ export class Chat {
   ) {}
 
   static async open(): Promise<Chat> {
-    const server = createServer(async (request, response) => {
-      const { pathname } = new URL(request.url!, "http://localhost");
-      const file = pathname === "/" ? "/index.html" : pathname;
-      response.setHeader(
-        "content-type",
-        TYPES[path.extname(file)] ?? "application/octet-stream",
-      );
-      if (file === "/webxdc.js") return response.end(WEBXDC);
-      try {
-        response.end(await readFile(path.join(DIST, path.normalize(file))));
-      } catch {
-        response.writeHead(404).end();
-      }
-    });
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    const browser = await launch({
-      ...(process.env.CHROME
-        ? { executablePath: process.env.CHROME }
-        : { channel: "chrome" }),
-      args: ["--no-sandbox", "--no-proxy-server", "--lang=en-US"],
-      env: { ...process.env, LANG: "en_US.UTF-8", TZ: "Europe/Berlin" },
-    });
+    const server = await serve("dist", "/", { "webxdc.js": WEBXDC });
+    const browser = await launchChrome();
     return new Chat(browser, server);
   }
 
@@ -182,55 +148,10 @@ export class Device {
 
   // ---- what a user does ----------------------------------------------------------
 
-  text = () => this.page.evaluate(() => document.body.innerText);
-
-  /** Waits until the page shows the text. Upper and lower case do not matter. */
-  async sees(text: string | RegExp) {
-    const pattern =
-      typeof text === "string"
-        ? text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        : text.source;
-    try {
-      await this.page.waitForFunction(
-        (p) => new RegExp(p, "i").test(document.body.innerText),
-        { timeout: 5000 },
-        pattern,
-      );
-    } catch {
-      throw new Error(`"${text}" is not in:\n${await this.text()}`);
-    }
-  }
-
-  /** Clicks the button or link with this name, or else one that begins or ends with it. */
-  async click(name: string) {
-    const find = (name: string) => {
-      const all = [
-        ...document.querySelectorAll<HTMLElement>("button, a, label, summary"),
-      ].filter((e) => e.offsetParent !== null);
-      const text = (e: HTMLElement) =>
-        e.getAttribute("aria-label") ?? e.textContent!.trim();
-      return (
-        all.find((e) => text(e) === name) ??
-        all.find((e) => text(e).startsWith(name)) ??
-        all.find((e) => text(e).endsWith(name))
-      );
-    };
-    try {
-      await this.page.waitForFunction(find, { timeout: 5000 }, name);
-    } catch {
-      throw new Error(`no button "${name}" in:\n${await this.text()}`);
-    }
-    const button = await this.page.evaluateHandle(find, name);
-    await button.asElement()!.evaluate((e) => (e as HTMLElement).click());
-  }
-
-  /** Replaces what is in a field. */
-  async fill(selector: string, value: string) {
-    const field = await this.page.waitForSelector(selector, { timeout: 5000 });
-    await field!.click({ count: 3 });
-    await field!.press("Backspace");
-    await field!.type(value);
-  }
+  text = () => textOf(this.page);
+  sees = (text: string | RegExp) => sees(this.page, text);
+  click = (name: string) => click(this.page, name);
+  fill = (selector: string, value: string) => fill(this.page, selector, value);
 
   choose = (label: string, value: string) =>
     this.page.select(`select[aria-label="${label}"]`, value);
