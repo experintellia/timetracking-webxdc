@@ -1,0 +1,336 @@
+import { SyncCore } from "./core";
+import type { Fields, Message } from "./format";
+import { readOldUpdate } from "./old-format";
+import { overlaps, type Overlap, type Span } from "./time";
+
+export type Entry = {
+  id: string;
+  label: string;
+  start: number;
+  end?: number;
+  isBreak: boolean;
+  deleted: boolean;
+  /** webxdc user ID; missing for entries from the old app that nobody claimed */
+  owner?: string;
+};
+
+export type NewEntry = Omit<Entry, "id" | "owner" | "deleted">;
+
+export type Issue =
+  | { kind: "never-stopped"; id: string }
+  | { kind: "ends-before-start"; id: string }
+  | { kind: "in-the-future"; id: string }
+  /** probably forgotten and stopped much later, as the old app did */
+  | { kind: "very-long"; id: string }
+  | ({ kind: "overlap" } & Overlap);
+
+export type Person = {
+  id: string;
+  name: string;
+  /** all accounts of this person, including `id` */
+  accounts: string[];
+};
+
+export type ImportResult = {
+  messages: Message[];
+  added: number;
+  /** already here, including deleted ones, which stay deleted */
+  skipped: number;
+};
+
+/** Clocks are rarely exact, so a start slightly in the future is fine. */
+const CLOCK_TOLERANCE = 5 * 60_000;
+
+/** Nobody works on one task for this long without a break. */
+const VERY_LONG = 12 * 60 * 60_000;
+
+const randomPart = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+    b.toString(36).padStart(2, "0"),
+  ).join("");
+
+/**
+ * The rules of time tracking on top of the sync core. Methods that change
+ * something return the updates to send, which are already applied here.
+ */
+export class Tracker {
+  constructor(
+    readonly core: SyncCore,
+    private user: string,
+  ) {}
+
+  receive(payload: unknown, now: number) {
+    if (!this.core.receive(payload, now)) readOldUpdate(this.core, payload);
+  }
+
+  // ---- reading -----------------------------------------------------------------
+
+  entry(id: string): Entry | undefined {
+    const e = this.core.get("e:" + id);
+    // an edit can arrive before the start; the entry appears once it is complete
+    if (typeof e.start !== "number" || typeof e.label !== "string") return;
+    return {
+      id,
+      label: e.label,
+      start: e.start,
+      ...(typeof e.end === "number" && { end: e.end }),
+      isBreak: e.isBreak === true,
+      deleted: e.deleted === true,
+      ...(typeof e.owner === "string" && { owner: e.owner }),
+    };
+  }
+
+  private cache = { revision: -1, entries: [] as Entry[] };
+
+  /** All entries by start time. Deleted ones are included and marked. */
+  entries(): readonly Entry[] {
+    const { revision } = this.core;
+    if (this.cache.revision !== revision)
+      this.cache = { revision, entries: this.readEntries() };
+    return this.cache.entries;
+  }
+
+  private readEntries(): Entry[] {
+    return this.core
+      .keys()
+      .filter((k) => k.startsWith("e:"))
+      .map((k) => this.entry(k.slice(2)))
+      .filter((e) => e !== undefined)
+      .sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : 1));
+  }
+
+  /** What happened to an entry, oldest first. Imported fields count from the import. */
+  history(id: string): { time: number; fields: Fields }[] {
+    return this.core
+      .history("e:" + id)
+      .map(({ t, f }) => ({ time: t, fields: f }));
+  }
+
+  /** Entries of one person that are not deleted. */
+  entriesOf(user: string): Entry[] {
+    const accounts = this.accountsOf(user);
+    return this.entries().filter(
+      (e) => !e.deleted && e.owner !== undefined && accounts.has(e.owner),
+    );
+  }
+
+  /**
+   * The timer that is running: open, and nothing started after it. An older
+   * open entry is one that was never stopped.
+   */
+  running(user: string, now: number): Entry | undefined {
+    const last = this.entriesOf(user)
+      .filter((e) => e.start <= now + CLOCK_TOLERANCE)
+      .at(-1);
+    return last?.end === undefined ? last : undefined;
+  }
+
+  /** What counts: entries with an end, and the running timer up to now. */
+  spans(user: string, now: number): (Span & { isBreak: boolean })[] {
+    const running = this.running(user, now);
+    return this.entriesOf(user).flatMap((e) => {
+      const end = e.end ?? (e.id === running?.id ? now : undefined);
+      return end === undefined || end < e.start
+        ? []
+        : [{ id: e.id, start: e.start, end, isBreak: e.isBreak }];
+    });
+  }
+
+  /** What the badge on the Entries tab counts. */
+  issues(user: string, now: number): Issue[] {
+    const running = this.running(user, now);
+    const out: Issue[] = [];
+    for (const { id, start, end } of this.entriesOf(user)) {
+      if (start > now + CLOCK_TOLERANCE || (end ?? 0) > now + CLOCK_TOLERANCE)
+        out.push({ kind: "in-the-future", id });
+      else if (end === undefined) {
+        if (id !== running?.id) out.push({ kind: "never-stopped", id });
+      } else if (end < start) out.push({ kind: "ends-before-start", id });
+    }
+    const spans = this.spans(user, now);
+    const isLong = (s: Span) => s.end - s.start > VERY_LONG;
+    for (const { id } of spans.filter(isLong))
+      out.push({ kind: "very-long", id });
+    // a very long entry can overlap hundreds of others; fixing it fixes them all
+    for (const o of overlaps(spans.filter((s) => !isLong(s))))
+      out.push({ kind: "overlap", ...o });
+    return out;
+  }
+
+  title(): string {
+    const { title } = this.core.get("chat");
+    return typeof title === "string" ? title : "";
+  }
+
+  // ---- changing ------------------------------------------------------------------
+
+  private newId(now: number) {
+    return `${now.toString(36)}-${randomPart()}`;
+  }
+
+  private edit(id: string, fields: Fields, now: number) {
+    return this.core.edit([{ key: "e:" + id, fields }], now);
+  }
+
+  /** Starts a task. If one is running, its stop goes out in the same update. */
+  start(label: string, now: number): Message[] {
+    if (!label) throw new Error("a task needs a name");
+    const running = this.running(this.user, now);
+    return this.core.edit(
+      [
+        ...(running
+          ? [
+              {
+                key: "e:" + running.id,
+                fields: { end: Math.max(now, running.start) },
+              },
+            ]
+          : []),
+        {
+          key: "e:" + this.newId(now),
+          fields: { label, start: now, owner: this.user },
+        },
+      ],
+      now,
+    );
+  }
+
+  stop(id: string, end: number, now: number, isBreak = false): Message[] {
+    return this.edit(id, { end, ...(isBreak && { isBreak }) }, now);
+  }
+
+  add(entry: NewEntry, now: number): Message[] {
+    const { label, start, end = null, isBreak } = entry;
+    if (!label) throw new Error("a task needs a name");
+    return this.edit(
+      this.newId(now),
+      { label, start, end, isBreak, owner: this.user },
+      now,
+    );
+  }
+
+  /** Changes only the given fields. `end: null` lets the entry run again. */
+  change(
+    id: string,
+    fields: {
+      label?: string;
+      start?: number;
+      end?: number | null;
+      isBreak?: boolean;
+    },
+    now: number,
+  ): Message[] {
+    return this.edit(id, fields, now);
+  }
+
+  delete(id: string, now: number): Message[] {
+    return this.edit(id, { deleted: true }, now);
+  }
+
+  restore(id: string, now: number): Message[] {
+    return this.edit(id, { deleted: false }, now);
+  }
+
+  setTitle(title: string, now: number): Message[] {
+    return this.core.edit([{ key: "chat", fields: { title } }], now);
+  }
+
+  /**
+   * Adds entries from a backup for `owner`. They lose against every edit that
+   * was made in the app, so importing an old backup never undoes work.
+   */
+  import(
+    entries: (NewEntry & { id: string })[],
+    owner: string,
+    now: number,
+  ): ImportResult {
+    const fresh = entries.filter((e) => !this.entry(e.id));
+    const messages = this.core.edit(
+      fresh.map(({ id, label, start, end, isBreak }) => ({
+        key: "e:" + id,
+        fields: {
+          label,
+          start,
+          owner,
+          ...(end !== undefined && { end }),
+          ...(isBreak && { isBreak }),
+        },
+        stamp: 0,
+      })),
+      now,
+    );
+    return {
+      messages,
+      added: fresh.length,
+      skipped: entries.length - fresh.length,
+    };
+  }
+
+  // ---- several accounts of one person ----------------------------------------------
+
+  /** Says that `other` is also me. It counts once the other account says the same. */
+  link(other: string, now: number, linked = true): Message[] {
+    return this.core.edit(
+      [{ key: "p:" + this.user, fields: { ["is:" + other]: linked } }],
+      now,
+    );
+  }
+
+  /** Accounts that say they are the same person as this user, still unconfirmed. */
+  linkRequests(): string[] {
+    const mine = this.core.get("p:" + this.user);
+    return this.core
+      .keys()
+      .filter((k) => k.startsWith("p:"))
+      .map((k) => k.slice(2))
+      .filter(
+        (other) =>
+          other !== this.user &&
+          this.core.get("p:" + other)["is:" + this.user] === true &&
+          mine["is:" + other] !== true,
+      );
+  }
+
+  /** Everyone with entries here, this user first. Linked accounts are one person. */
+  people(): Person[] {
+    const known = new Set([this.user]);
+    for (const e of this.entries()) if (e.owner) known.add(e.owner);
+    const done = new Set<string>();
+    const out: Person[] = [];
+    for (const id of known) {
+      if (done.has(id)) continue;
+      const accounts = [...this.accountsOf(id)];
+      accounts.forEach((a) => done.add(a));
+      out.push({ id, name: this.nameOf(id), accounts });
+    }
+    return out;
+  }
+
+  nameOf(user: string): string {
+    const { name } = this.core.get("p:" + user);
+    return typeof name === "string" && name ? name : user;
+  }
+
+  /** Tells the others the name of this user, if they do not know it yet. */
+  introduce(name: string, now: number): Message[] {
+    return !name || name === this.nameOf(this.user)
+      ? []
+      : this.core.edit([{ key: "p:" + this.user, fields: { name } }], now);
+  }
+
+  /** All accounts of the person behind this one. */
+  accountsOf(user: string): Set<string> {
+    const found = new Set([user]);
+    for (const a of found)
+      for (const [field, value] of Object.entries(this.core.get("p:" + a))) {
+        const b = field.slice(3);
+        if (
+          field.startsWith("is:") &&
+          value === true &&
+          this.core.get("p:" + b)["is:" + a] === true
+        )
+          found.add(b);
+      }
+    return found;
+  }
+}
