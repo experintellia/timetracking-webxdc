@@ -1,6 +1,6 @@
 // Totals per project and per period. A label like "website: relaunch: build"
 // belongs to the projects "website" and "website: relaunch".
-import { within, type Piece } from "./time";
+import { last, within, type Piece } from "./time";
 
 /** Counted time of an entry, see `countOnce`. */
 export type Work = Piece & { label: string };
@@ -12,6 +12,10 @@ export const levels = (label: string): string[] =>
   label
     .split(SEPARATOR)
     .map((_, i, parts) => parts.slice(0, i + 1).join(SEPARATOR));
+
+/** "a: b: c" gives "c". */
+export const lastLevel = (label: string): string =>
+  last(label.split(SEPARATOR))!;
 
 /** Without spaces around it, and without an unfinished level: "website: " is "website". */
 export const cleanLabel = (typed: string) =>
@@ -53,7 +57,7 @@ export function split(work: Work[], project = ""): ProjectTime[] {
     const path = all[depth] ?? project;
     const item = out.get(path) ?? {
       path,
-      name: path.split(SEPARATOR).at(-1)!,
+      name: lastLevel(path),
       ms: 0,
       hasMore: false,
       last: 0,

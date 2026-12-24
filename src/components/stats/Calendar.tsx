@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   calendar,
+  lastLevel,
   levels,
   parts,
   type Block,
@@ -68,7 +69,7 @@ export function Calendar({
     colorOf(colors.get(levels(label)[depth] ?? project) ?? -1);
   const nameOf = (label: string) => {
     // a week has no room for the projects, but they have colors
-    if (!single) return label.split(": ").at(-1);
+    if (!single) return lastLevel(label);
     return project && label !== project
       ? label.slice(project.length + 2)
       : label;
@@ -122,7 +123,7 @@ export function Calendar({
               return (
                 <button
                   key={block.start}
-                  className={`absolute inset-x-px flex items-start overflow-hidden rounded-sm bg-[--chart-surface] text-start ${isSelected ? "z-10 outline outline-2" : ""}`}
+                  className={`absolute left-px flex w-[calc(100%-2px)] items-start overflow-hidden rounded-sm bg-[--chart-surface] text-start ${isSelected ? "z-10 outline outline-2" : ""}`}
                   style={{
                     top: (block.top / 60 - firstHour) * pixels,
                     height: Math.max(3, height - 1),

@@ -24,6 +24,7 @@ import {
   dayOf,
   inPeriod,
   isIn,
+  lastLevel,
   levels,
   parts,
   perDay,
@@ -211,13 +212,13 @@ export function StatisticsPage() {
               <span key={path}>
                 {" › "}
                 {path === project ? (
-                  <b>{path.split(": ").at(-1)}</b>
+                  <b>{lastLevel(path)}</b>
                 ) : (
                   <button
                     className="underline"
                     onClick={() => change({ project: path }, false)}
                   >
-                    {path.split(": ").at(-1)}
+                    {lastLevel(path)}
                   </button>
                 )}
               </span>

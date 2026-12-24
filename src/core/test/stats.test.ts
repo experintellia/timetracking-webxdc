@@ -17,7 +17,7 @@ import {
   type Unit,
   type Work,
 } from "../stats";
-import { clockTime, dayOf, perDay } from "../time";
+import { clockTime, dayOf, last, perDay } from "../time";
 import { HOUR, random, T0 } from "./helpers";
 
 const zone = process.env.TZ;
@@ -127,7 +127,7 @@ test("a period is split into parts without gaps", () => {
   const weeks = parts(year, "week");
   expect(weeks).toHaveLength(53);
   weeks.forEach((w, i) => expect(w.from).toBe(weeks[i - 1]?.to ?? year.from));
-  expect(weeks.at(-1)!.to).toBe(year.to);
+  expect(last(weeks)!.to).toBe(year.to);
 });
 
 test("time per part adds up, also for pieces that cross its border", () => {
@@ -236,7 +236,7 @@ test("a pie has the biggest slices and one for the rest", () => {
   expect(pie.map((s) => s.color)).toEqual([0, 1, 2, 3, 4, 5, 6, -1]);
   expect(pie.reduce((sum, s) => sum + s.ms, 0)).toBe(summary(w, new Map()).ms);
   // eight items need no rest
-  expect(slices(items.slice(0, 8), items).at(-1)?.name).toBe("p7");
+  expect(last(slices(items.slice(0, 8), items))?.name).toBe("p7");
 });
 
 test("a project keeps its colour when others are missing", () => {

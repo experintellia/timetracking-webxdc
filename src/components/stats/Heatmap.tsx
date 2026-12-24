@@ -53,9 +53,8 @@ export function Heatmap({
   const width = x(days.length - 1) + CELL;
 
   const scroller = useRef<HTMLDivElement>(null);
-  const last = days.findLastIndex(
-    (d) => d.from < Math.min(shown.to, Date.now()),
-  );
+  const end = Math.min(shown.to, Date.now());
+  const last = days.filter((d) => d.from < end).length - 1;
   useEffect(() => {
     const element = scroller.current;
     if (element) element.scrollLeft = x(last) + 3 * CELL - element.clientWidth;
@@ -133,7 +132,9 @@ export function Heatmap({
                   className="block h-2.5 w-2.5 rounded-sm"
                   style={{ background: `var(--chart-heat-${i + 1})` }}
                 />
-                {hours === null ? `over ${LIMITS.at(-1)} h` : `to ${hours} h`}
+                {hours === null
+                  ? `over ${LIMITS[LIMITS.length - 1]} h`
+                  : `to ${hours} h`}
               </span>
             ))}
           </span>

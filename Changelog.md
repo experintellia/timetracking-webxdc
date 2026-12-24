@@ -25,6 +25,7 @@
 - Backups keep goals, settings and confirmed lengths. The original app can still read them.
 - The import tells you how many entries were added
 - Faster with many entries: the screens are worked out once per change instead of several times
+- Works on phones with an older browser engine (Chrome 89 or newer)
 - fix: an entry could be saved without a name
 - fix: "Take over from start" tried to save the entry
 - fix: entries from the bot import with a slash in their name could not be opened
