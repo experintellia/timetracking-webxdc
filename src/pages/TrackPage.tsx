@@ -2,6 +2,7 @@ import { Dialog } from "@headlessui/react";
 import { PlayIcon, StopIcon } from "@heroicons/react/24/outline";
 import { DateTime, Duration, Interval } from "luxon";
 import { FormEventHandler, useEffect, useRef, useState } from "react";
+import { NameAfterwards } from "../components/NameAfterwards";
 import { QuickStats } from "../components/TrackPageStats";
 import {
   endEntry,
@@ -185,6 +186,8 @@ export function TrackPage() {
     }
   }
 
+  const nameAfterwards = useStore((state) => state.nameAfterwards);
+
   if (!isMe) {
     return (
       <p className="p-4">
@@ -193,6 +196,8 @@ export function TrackPage() {
       </p>
     );
   }
+
+  if (nameAfterwards) return <NameAfterwards />;
 
   // userAgentData is only available on chromium based browsers https://developer.mozilla.org/en-US/docs/Web/API/Navigator/userAgentData
   const is_android =
