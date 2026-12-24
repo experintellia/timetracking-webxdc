@@ -111,7 +111,9 @@ export function StatisticsPage() {
   const [renaming, setRenaming] = useState(false);
   // opening something starts at its top, not where the button was
   const top = useRef<HTMLDivElement>(null);
-  useEffect(() => top.current?.scrollIntoView(), [choice, project]);
+  useEffect(() => {
+    top.current?.scrollIntoView();
+  }, [choice, project]);
   const slice = selectedSlice === null ? undefined : pie[selectedSlice];
 
   const canStep = choice !== "all" && choice !== "custom";

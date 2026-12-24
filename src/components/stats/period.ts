@@ -42,7 +42,12 @@ export function describePeriod(period: Period, unit: Unit | "range"): string {
   const { from } = period;
   switch (unit) {
     case "day":
-      return format(from, { weekday: "short", day: "numeric", month: "short" });
+      return format(from, {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        ...(!sameYear(from, Date.now()) && { year: "numeric" }),
+      });
     case "week":
       return `Week ${weekOf(dayOf(from)).week}, ${dayRange(period)}`;
     case "month":
