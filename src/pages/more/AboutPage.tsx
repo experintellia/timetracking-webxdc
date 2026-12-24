@@ -20,8 +20,8 @@ export function AboutPage() {
         <h1 className="px-2 py-1 text-2xl">About Timetracking</h1>
         <div className="px-2">
           <p>
-            This is a simple timetracking webxdc app, it meant to be used by{" "}
-            <b>one user</b>.
+            Track your time on all your devices, for yourself or in a group
+            where everyone has their own log.
           </p>
           <h2 className="pb-1 pt-2 text-lg">Why use it?</h2>
           <ul className="mx-2 list-inside">
@@ -33,17 +33,21 @@ export function AboutPage() {
           </ul>
           <h2 className="pb-1 pt-2 text-lg">How can I use it?</h2>
           <p>
-            You can send it to youself in the saved messages and timetrack
-            across multiple devices, if you use different accounts on your
-            devices, you could make a group and use it there on all your
-            devices.
+            Send it to yourself in the saved messages and track your time on all
+            your devices. If they have different accounts, make a group with
+            them and link the accounts under More, Options.
           </p>
-          <h2 className="pb-1 pt-2 text-lg">Why is it only for one User?</h2>
+          <h2 className="pb-1 pt-2 text-lg">How do groups work?</h2>
           <p>
-            Currently the app is made for single user usage. There is no concept
-            of multiple users and you can not track parallel tasks. Though later
-            there could be a fork of this app or a build flavor that supports
-            multiple concurent users.
+            Everyone starts and stops only their own tasks. All people in the
+            chat can see the times of everyone.
+          </p>
+          <h2 className="pb-1 pt-2 text-lg">
+            How do I move to a new version or another chat?
+          </h2>
+          <p>
+            Export a backup in the old app under More, Backup, and import it in
+            the new one.
           </p>
         </div>
       </div>
