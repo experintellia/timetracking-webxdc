@@ -14,6 +14,8 @@ RUNS=200 yarn vitest run --reporter=verbose src/core/test/network.test.ts
 | `format.ts`     | The updates that are stored in the chat                      |
 | `core.ts`       | Combines updates, notices missing ones and gets them again   |
 | `tracker.ts`    | Start, stop, edit, delete, restore, import, issues, accounts |
+| `stats.ts`      | Totals per project and period, goals, label suggestions      |
+| `fixes.ts`      | Solutions for issues                                         |
 | `time.ts`       | Shared time, days, weeks, clock changes                      |
 | `old-format.ts` | Backups and updates of the original app                      |
 | `ods.ts`        | Spreadsheet export                                           |

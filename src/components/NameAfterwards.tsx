@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
 import { endEntry, nameTime, startDay, useStore } from "../store";
 import { formatDuration } from "../util";
+import { LabelSuggestions } from "./LabelSuggestions";
 import { AlertDialog } from "./AlertDialog";
 import { QuickStats } from "./TrackPageStats";
 
@@ -23,7 +24,6 @@ export function lastTimeAt(clock: string, now: number): number | undefined {
 export function NameAfterwards() {
   const running = useStore((s) => s.running);
   const since = useStore((s) => s.unnamedSince);
-  const labels = useStore((s) => s.labels);
   const entries = useStore((s) => s.entries);
   const hideStats = localStorage.getItem("hide_track_page_stats") === "true";
 
@@ -52,10 +52,6 @@ export function NameAfterwards() {
     }
   };
 
-  const typed = label.trim().toLowerCase();
-  const suggestions = labels.filter((l) =>
-    l.label.toLowerCase().includes(typed),
-  );
   const startOfDay = DateTime.fromMillis(now).startOf("day").toMillis();
   const today = entries.filter(
     (e) => !e.deleted && (e.end ?? e.start) > startOfDay,
@@ -64,7 +60,7 @@ export function NameAfterwards() {
   return (
     <div className="flex h-full flex-col">
       {!hideStats && (
-        <div className="self-center">
+        <div className="quick-stats self-center">
           <QuickStats />
         </div>
       )}
@@ -147,21 +143,15 @@ export function NameAfterwards() {
       )}
 
       <div className="grow overflow-y-auto overscroll-contain px-3">
-        {!running && suggestions.length > 0 && (
-          <>
-            <h2 className="pt-2 font-medium">Same as before</h2>
-            <div className="flex flex-wrap gap-2 py-2">
-              {suggestions.slice(0, 12).map(({ label }) => (
-                <button
-                  key={label}
-                  className="entries-page-entry-btn max-w-full truncate"
-                  onClick={() => name(label)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </>
+        {!running && (
+          <LabelSuggestions
+            typed={label}
+            max={12}
+            // a project alone is not finished yet, anything else is saved at once
+            onPick={(text) =>
+              text.endsWith(": ") ? setLabel(text) : name(text)
+            }
+          />
         )}
         {today.length > 0 && <h2 className="pt-2 font-medium">Today</h2>}
         {[...today].reverse().map((e) => (

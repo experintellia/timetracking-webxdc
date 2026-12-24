@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { getEntriesInTimeframeCutToIt, getMonthsOfEntry } from "./entryMaths";
 import {
   connect,
+  cleanLabel,
   countOnce,
   fixesFor,
   type Entry,
@@ -11,6 +12,7 @@ import {
   type Message,
   type Person,
   type Tracker,
+  type Work,
   within,
 } from "./core";
 import type { Fields } from "./core/format";
@@ -55,6 +57,10 @@ interface Store {
   /** The time that counts, without breaks. Shared time counts once, so an entry
    * can be shorter here than in `entries`, or have several parts. */
   trackedEntries: TaskEntry[];
+  /** the same time up to now, including the running timer */
+  work: Work[];
+  /** hours per month by project, "" is for everything */
+  goals: Map<string, number>;
   /** what needs a look */
   issues: Issue[];
   /** labels of entries that are not deleted and not a break, last used first */
@@ -82,6 +88,8 @@ export const useStore = create<Store>((set, get) => ({
   entries: [],
   openEntries: [],
   trackedEntries: [],
+  work: [],
+  goals: new Map(),
   issues: [],
   labels: [],
   monthsWithEntries: [],
@@ -154,6 +162,13 @@ export function viewOf(tracker: Tracker, person: string, now: number) {
     running,
     openEntries: entries.filter((e) => e.end === undefined && !e.deleted),
     trackedEntries,
+    work: trackedEntries.map(({ id, label, start, end = now }) => ({
+      id,
+      label,
+      start,
+      end,
+    })),
+    goals: tracker.goals(person),
     issues: tracker.issues(person, now),
     labels: [...labels]
       .map(([label, data]) => ({ label, ...data }))
@@ -225,14 +240,21 @@ function send(messages: Message[], document?: string) {
 }
 
 export function startEntry(label: string) {
-  send(theConnection().tracker.start(label, Date.now()));
+  send(theConnection().tracker.start(cleanLabel(label), Date.now()));
 }
 
 export function editEntry(
   id: string,
   changed: { label?: string; start?: number; end?: number; isBreak?: boolean },
 ) {
-  send(theConnection().tracker.change(id, changed, Date.now()));
+  const { label } = changed;
+  send(
+    theConnection().tracker.change(
+      id,
+      { ...changed, ...(label !== undefined && { label: cleanLabel(label) }) },
+      Date.now(),
+    ),
+  );
 }
 
 export function endEntry(id: string, end = Date.now(), is_break = false) {
@@ -243,13 +265,25 @@ export function setNameAfterwards(on: boolean) {
   send(theConnection().tracker.changeSetting("afterwards", on, Date.now()));
 }
 
+/** Hours per month for a project, "" is for everything. 0 removes the goal. */
+export function setGoal(project: string, hours: number) {
+  send(theConnection().tracker.setGoal(project, hours, Date.now()));
+}
+
 export function startDay(time = Date.now()) {
   send(theConnection().tracker.startDay(time, Date.now()));
 }
 
 /** Names the time from `start` until now. */
 export function nameTime(label: string, start: number, isBreak = false) {
-  send(theConnection().tracker.nameTime(label, start, Date.now(), isBreak));
+  send(
+    theConnection().tracker.nameTime(
+      cleanLabel(label),
+      start,
+      Date.now(),
+      isBreak,
+    ),
+  );
 }
 
 export const getFixes = (issue: Issue) =>
@@ -273,7 +307,12 @@ export function createEntry(
   end: number,
   isBreak: boolean,
 ) {
-  send(theConnection().tracker.add({ label, start, end, isBreak }, Date.now()));
+  send(
+    theConnection().tracker.add(
+      { label: cleanLabel(label), start, end, isBreak },
+      Date.now(),
+    ),
+  );
 }
 
 export type ImportedEntry = Parameters<Tracker["import"]>[0][number];

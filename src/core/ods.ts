@@ -1,4 +1,5 @@
 // Writes an OpenDocument spreadsheet: an uncompressed zip with three small files.
+import { isIn, levels } from "./stats";
 import { countOnce, dayOf } from "./time";
 
 export type Row = {
@@ -118,10 +119,6 @@ const namespaces = (list: [string, string][]) =>
     )
     .join(" ");
 
-/** Every level of "project: sub-project: task". */
-const levels = (label: string) =>
-  label.split(": ").map((_, i, parts) => parts.slice(0, i + 1).join(": "));
-
 /**
  * One sheet with the entries of one person and one with the totals per project,
  * which follow when rows are edited or removed.
@@ -230,9 +227,7 @@ export function writeOds(entries: Row[]): Uint8Array {
           text(p),
           duration(
             `of:=SUMPRODUCT(${belongsTo(`[.A${i + 2}]`)}*${time})`,
-            sum(
-              work.filter((r) => r.label === p || r.label.startsWith(p + ": ")),
-            ),
+            sum(work.filter((r) => isIn(r.label, p))),
           ),
         ),
       )

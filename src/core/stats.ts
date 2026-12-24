@@ -1,0 +1,200 @@
+// Totals per project and per period. A label like "website: relaunch: build"
+// belongs to the projects "website" and "website: relaunch".
+import { within, type Piece } from "./time";
+
+/** Counted time of an entry, see `countOnce`. */
+export type Work = Piece & { label: string };
+
+const SEPARATOR = ": ";
+
+/** Every level of a label: "a: b: c" gives "a", "a: b" and "a: b: c". */
+export const levels = (label: string): string[] =>
+  label
+    .split(SEPARATOR)
+    .map((_, i, parts) => parts.slice(0, i + 1).join(SEPARATOR));
+
+/** Without spaces around it, and without an unfinished level: "website: " is "website". */
+export const cleanLabel = (typed: string) =>
+  typed.trim().replace(/(\s*:)+$/, "");
+
+/** Whether a label is the project itself or something in it. "" is everything. */
+export const isIn = (label: string, project: string) =>
+  project === "" || label === project || label.startsWith(project + SEPARATOR);
+
+export type ProjectTime = {
+  /** full label, also for looking inside */
+  path: string;
+  /** last part of it */
+  name: string;
+  ms: number;
+  /** there are sub-projects or tasks below it */
+  hasMore: boolean;
+  /** when it was last worked on */
+  last: number;
+};
+
+const sum = (list: Piece[]) =>
+  list.reduce((total, p) => total + p.end - p.start, 0);
+
+/**
+ * Time of everything directly below a project, most time first. Time that was
+ * tracked on the project itself is one of the items, with the project's path.
+ */
+export function split(work: Work[], project = ""): ProjectTime[] {
+  const depth = project === "" ? 0 : levels(project).length;
+  const out = new Map<string, ProjectTime>();
+  for (const w of work) {
+    if (!isIn(w.label, project)) continue;
+    const all = levels(w.label);
+    const path = all[depth] ?? project;
+    const item = out.get(path) ?? {
+      path,
+      name: path.split(SEPARATOR).at(-1)!,
+      ms: 0,
+      hasMore: false,
+      last: 0,
+    };
+    item.ms += w.end - w.start;
+    item.hasMore ||= path !== project && all.length > depth + 1;
+    item.last = Math.max(item.last, w.end);
+    out.set(path, item);
+  }
+  return [...out.values()].sort(
+    (a, b) => b.ms - a.ms || (a.path < b.path ? -1 : 1),
+  );
+}
+
+export type Summary = {
+  ms: number;
+  /** calendar days with at least one minute of work */
+  days: number;
+  entries: number;
+};
+
+export function summary(work: Work[], days: Map<string, number>): Summary {
+  return {
+    ms: sum(work),
+    days: [...days.values()].filter((ms) => ms >= 60_000).length,
+    entries: new Set(work.map((w) => w.id)).size,
+  };
+}
+
+// ---- periods ---------------------------------------------------------------------
+
+export type Unit = "day" | "week" | "month" | "quarter" | "year";
+
+/** From the start of the first day up to, but not including, `to`. */
+export type Period = { from: number; to: number };
+
+/** The day, week, … that contains `time`, or the one `steps` later. Weeks begin on Monday. */
+export function periodOf(unit: Unit, time: number, steps = 0): Period {
+  const d = new Date(time);
+  const [year, month, day] = [d.getFullYear(), d.getMonth(), d.getDate()];
+  const date = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
+  switch (unit) {
+    case "day":
+      return {
+        from: date(year, month, day + steps),
+        to: date(year, month, day + steps + 1),
+      };
+    case "week": {
+      const monday = day - ((d.getDay() + 6) % 7) + 7 * steps;
+      return {
+        from: date(year, month, monday),
+        to: date(year, month, monday + 7),
+      };
+    }
+    case "month":
+      return {
+        from: date(year, month + steps, 1),
+        to: date(year, month + steps + 1, 1),
+      };
+    case "quarter": {
+      const first = month - (month % 3) + 3 * steps;
+      return { from: date(year, first, 1), to: date(year, first + 3, 1) };
+    }
+    case "year":
+      return {
+        from: date(year + steps, 0, 1),
+        to: date(year + steps + 1, 0, 1),
+      };
+  }
+}
+
+/** Splits a period into its days, weeks, … The first and last can be partial. */
+export function parts(period: Period, unit: Unit): Period[] {
+  const out: Period[] = [];
+  let at = period.from;
+  while (at < period.to) {
+    const { to } = periodOf(unit, at);
+    out.push({ from: at, to: Math.min(to, period.to) });
+    at = to;
+  }
+  return out;
+}
+
+/** Time in each of the periods, which must be in order and not overlap. */
+export function timeIn(work: Piece[], periods: Period[]): number[] {
+  const sorted = [...work].sort((a, b) => a.start - b.start);
+  let first = 0;
+  return periods.map(({ from, to }) => {
+    // pieces do not overlap, so their ends are in order too
+    while (first < sorted.length && sorted[first]!.end <= from) first++;
+    let ms = 0;
+    for (let i = first; i < sorted.length && sorted[i]!.start < to; i++)
+      ms += Math.min(sorted[i]!.end, to) - Math.max(sorted[i]!.start, from);
+    return ms;
+  });
+}
+
+export const inPeriod = (work: Work[], { from, to }: Period): Work[] =>
+  within(work, from, to) as Work[];
+
+// ---- goals -------------------------------------------------------------------------
+
+/**
+ * How a monthly goal is going. `expected` is the part of the goal that the
+ * weekdays up to and including today make up, so it is the whole goal once the
+ * month is over.
+ */
+export function goalProgress(
+  goal: number,
+  done: number,
+  month: Period,
+  now: number,
+): { left: number; expected: number } {
+  const weekdays = parts(month, "day").filter(({ from }) => {
+    const day = new Date(from).getDay();
+    return day !== 0 && day !== 6;
+  });
+  const past = weekdays.filter(({ from }) => from <= now).length;
+  return {
+    left: goal - done,
+    expected: weekdays.length ? (goal * past) / weekdays.length : 0,
+  };
+}
+
+// ---- typing labels --------------------------------------------------------------------
+
+/**
+ * Completions for a label that is being typed. The level being typed comes
+ * first: "web" suggests the project "website", "website: " what is in it. Then
+ * known labels that contain the text somewhere. `labels` are the known ones,
+ * last used first.
+ */
+export function suggest(labels: string[], typed: string, max = 8): string[] {
+  const text = typed.trimStart().toLowerCase();
+  const depth = text.split(SEPARATOR).length;
+  const out = new Set<string>();
+  for (const label of labels) {
+    const all = levels(label);
+    const level = all[depth - 1];
+    if (text && level?.toLowerCase().startsWith(text))
+      // the separator shows that there is more, and invites to go on
+      out.add(all.length > depth ? level + SEPARATOR : level);
+  }
+  for (const label of labels)
+    if (label.toLowerCase().includes(text.trim())) out.add(label);
+  out.delete(typed);
+  return [...out].slice(0, max);
+}

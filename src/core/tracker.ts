@@ -316,14 +316,38 @@ export class Tracker {
 
   // ---- naming tasks afterwards -----------------------------------------------------
 
-  /** Settings of this user, the same on all their devices. */
-  setting(name: string): Fields[string] | undefined {
-    return this.core.get("p:" + this.user)["set:" + name];
+  /** Settings of a person, the same on all their devices. */
+  setting(name: string, user = this.user): Fields[string] | undefined {
+    for (const account of this.accountsOf(user)) {
+      const value = this.core.get("p:" + account)["set:" + name];
+      if (value !== undefined) return value;
+    }
   }
 
   changeSetting(name: string, value: Fields[string], now: number): Message[] {
     return this.core.edit(
       [{ key: "p:" + this.user, fields: { ["set:" + name]: value } }],
+      now,
+    );
+  }
+
+  /** Hours per month by project, "" is for everything. */
+  goals(user: string): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const account of [...this.accountsOf(user)].reverse())
+      for (const [field, value] of Object.entries(
+        this.core.get("p:" + account),
+      ))
+        if (field.startsWith("goal:") && typeof value === "number")
+          out.set(field.slice(5), value);
+    for (const [project, hours] of out) if (!(hours > 0)) out.delete(project);
+    return out;
+  }
+
+  /** 0 removes the goal. */
+  setGoal(project: string, hours: number, now: number): Message[] {
+    return this.core.edit(
+      [{ key: "p:" + this.user, fields: { ["goal:" + project]: hours } }],
       now,
     );
   }

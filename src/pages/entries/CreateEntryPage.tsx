@@ -4,7 +4,8 @@ import { SubmitHandler, useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 
 import { AlertDialog } from "../../components/AlertDialog";
-import { createEntry, useStore } from "../../store";
+import { LabelSuggestions } from "../../components/LabelSuggestions";
+import { createEntry } from "../../store";
 import { inputDateStringToDateTime } from "../../util";
 
 export function CreateEntryPage() {
@@ -103,9 +104,12 @@ export function CreateEntryPage() {
     setValue("end", getValues().start);
   };
 
-  const quick_tasks = useStore((state) => state.labels);
-
-  const registerLabel = register("label", { required: true });
+  // null while there is nothing to suggest
+  const [typedLabel, setTypedLabel] = useState<string | null>(null);
+  const registerLabel = register("label", {
+    required: true,
+    onChange: (ev) => setTypedLabel(ev.target.value),
+  });
 
   return (
     <div className="absolute top-0 flex h-full w-full flex-col">
@@ -133,15 +137,18 @@ export function CreateEntryPage() {
             {...registerLabel}
             className="input input-bordered grow"
             minLength={2}
-            list="quick-tasks-create-entry"
           />
-          <datalist id="quick-tasks-create-entry">
-            {quick_tasks.map(({ label }) => (
-              <option key={label}>{label}</option>
-            ))}
-          </datalist>
         </div>
         <p className="text-red-600">{errors.label?.message}</p>
+        {typedLabel !== null && (
+          <LabelSuggestions
+            typed={typedLabel}
+            onPick={(label) => {
+              setValue("label", label, { shouldValidate: true });
+              setTypedLabel(label.endsWith(": ") ? label : null);
+            }}
+          />
+        )}
         <br />
         <label className={`flex items-center`}>
           <div className="pr-2">Start</div>

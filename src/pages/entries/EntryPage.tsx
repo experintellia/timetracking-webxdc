@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { AlertDialog } from "../../components/AlertDialog";
+import { LabelSuggestions } from "../../components/LabelSuggestions";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import {
   editEntry,
@@ -121,7 +122,7 @@ function EntryEditForm({
     register,
     handleSubmit,
     formState: { isDirty, dirtyFields, errors },
-    reset,
+    setValue,
   } = useForm<FormValues>({
     defaultValues: {
       label: entry.label,
@@ -210,9 +211,11 @@ function EntryEditForm({
     }
   };
 
-  const quick_tasks = useStore((state) => state.labels);
-
-  const registerLabel = register("label");
+  // null while there is nothing to suggest
+  const [typedLabel, setTypedLabel] = useState<string | null>(null);
+  const registerLabel = register("label", {
+    onChange: (ev) => setTypedLabel(ev.target.value),
+  });
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="w-full">
@@ -230,15 +233,18 @@ function EntryEditForm({
           {...registerLabel}
           className="input input-bordered grow"
           minLength={2}
-          list={"quick-tasks-edit-entry"}
         />
-        <datalist id="quick-tasks-edit-entry">
-          {quick_tasks.map(({ label }) => (
-            <option key={label}>{label}</option>
-          ))}
-        </datalist>
       </div>
       <p className="text-red-600">{errors.label?.message}</p>
+      {typedLabel !== null && (
+        <LabelSuggestions
+          typed={typedLabel}
+          onPick={(label) => {
+            setValue("label", label, { shouldDirty: true });
+            setTypedLabel(label.endsWith(": ") ? label : null);
+          }}
+        />
+      )}
       <br />
       <label className={`flex items-center`}>
         <div
