@@ -170,6 +170,14 @@ test("every view of the statistics", async () => {
     await phone.choose("period", view);
     await phone.sees("day by day");
   }
+  await phone.choose("period", "year");
+  await phone.click("Picture");
+  await expect.poll(() => phone.files.length).toBe(1);
+  const { name, data } = phone.files[0]!;
+  expect(name).toMatch(/\.png$/);
+  expect(data.subarray(1, 4).toString()).toBe("PNG");
+  expect(data.readUInt32BE(16)).toBe(1080);
+  await phone.choose("period", "all");
   await phone.sees("7 h 00 min");
 
   await phone.click("website");

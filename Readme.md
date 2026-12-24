@@ -13,7 +13,7 @@ Send it to yourself in the saved messages and track your time on all your device
 - **Works offline.** Devices end up with the same entries, whatever order updates arrive in, and get lost updates again.
 - **Finds mistakes**, like timers that were never stopped or entries that overlap, and offers a fix. Shared time counts once.
 - **Statistics** for any period and every project, with monthly goals and a calendar.
-- **Export** as a spreadsheet whose totals follow when you edit it (.ods, for LibreOffice, OpenOffice and Excel) or as CSV.
+- **Export** as a spreadsheet whose totals follow when you edit it (.ods, for LibreOffice, OpenOffice and Excel), as CSV, or the statistics as a picture.
 
 ### Moving to a new version or another chat
 

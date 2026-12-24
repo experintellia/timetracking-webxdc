@@ -11,6 +11,7 @@ import { Goal } from "../components/stats/Goal";
 import { Heatmap } from "../components/stats/Heatmap";
 import { Pie } from "../components/stats/Pie";
 import { TimeOfDay } from "../components/stats/TimeOfDay";
+import { drawPicture } from "../components/stats/picture";
 import { ProjectList } from "../components/stats/ProjectList";
 import {
   barUnit,
@@ -36,7 +37,7 @@ import {
   type Period,
 } from "../core";
 import { RenameDialog } from "../components/stats/RenameDialog";
-import { export_table } from "../imex";
+import { export_picture, export_table } from "../imex";
 import { getSpans, useStore } from "../store";
 import { formatDuration } from "../util";
 
@@ -80,6 +81,10 @@ export function StatisticsPage() {
   const allWork = useStore((s) => s.work);
   const goals = useStore((s) => s.goals);
   const isMe = useStore((s) => s.isMe);
+  // whose times these are, for a picture of someone else's
+  const someone = useStore((s) =>
+    s.isMe ? "" : (s.people.find(({ id }) => id === s.person)?.name ?? ""),
+  );
   const { choice, project, period, change, now } = useChoice();
   const [selectedBar, setSelectedBar] = useState<number | null>(null);
   const unit = barUnit(choice, period);
@@ -121,6 +126,12 @@ export function StatisticsPage() {
   const selected = selectedBar === null ? undefined : bars[selectedBar];
 
   const entryCount = `${numbers.entries} ${numbers.entries === 1 ? "entry" : "entries"}`;
+  const details =
+    numbers.days === 0
+      ? "No work in this period"
+      : choice === "day"
+        ? entryCount
+        : `on ${numbers.days} ${numbers.days === 1 ? "day" : "days"}, ${formatDuration(numbers.ms / numbers.days)} per day, ${entryCount}`;
   const calendar = (
     <Calendar
       key={from}
@@ -132,6 +143,28 @@ export function StatisticsPage() {
       onOpenDay={(time) => change({ show: "day", at: String(time) }, false)}
     />
   );
+
+  const periodName = describePeriod(
+    period,
+    choice === "all" || choice === "custom" ? "range" : choice,
+  );
+  const sendPicture = async () => {
+    const blob = await drawPicture(top.current!, {
+      title: [someone, project || (someone ? "" : "Time tracked")]
+        .filter(Boolean)
+        .join(", "),
+      period: periodName,
+      total: formatDuration(numbers.ms),
+      details,
+      bars: choice === "day" ? undefined : { bars, times, unit },
+      slices: pie.length > 1 ? pie : undefined,
+      year:
+        choice === "year"
+          ? { days: parts(period, "day"), work: projectWork }
+          : undefined,
+    });
+    export_picture(blob, project);
+  };
 
   return (
     <div ref={top} className="flex flex-col pb-4">
@@ -183,9 +216,7 @@ export function StatisticsPage() {
             ))}
           </div>
         ) : (
-          <span className="grow text-center text-sm">
-            {describePeriod(period, choice === "all" ? "range" : choice)}
-          </span>
+          <span className="grow text-center text-sm">{periodName}</span>
         )}
         {canStep && (
           <button
@@ -246,13 +277,7 @@ export function StatisticsPage() {
 
       <div className="px-3">
         <div className="text-3xl font-bold">{formatDuration(numbers.ms)}</div>
-        <div className="text-sm opacity-70">
-          {numbers.days === 0
-            ? "No work in this period"
-            : choice === "day"
-              ? entryCount
-              : `on ${numbers.days} ${numbers.days === 1 ? "day" : "days"}, ${formatDuration(numbers.ms / numbers.days)} per day, ${entryCount}`}
-        </div>
+        <div className="text-sm opacity-70">{details}</div>
       </div>
 
       {choice === "month" && (
@@ -338,6 +363,9 @@ export function StatisticsPage() {
             <span className="grow">
               Send this time{project && " for this project"} as
             </span>
+            <button className="btn btn-sm" onClick={sendPicture}>
+              Picture
+            </button>
             {(["ods", "csv"] as const).map((format) => (
               <button
                 key={format}
