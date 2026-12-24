@@ -24,6 +24,7 @@
 - Export of one project or one period from the statistics page
 - Backups keep goals, settings and confirmed lengths. The original app can still read them.
 - The import tells you how many entries were added
+- Faster with many entries: the screens are worked out once per change instead of several times
 - fix: an entry could be saved without a name
 - fix: "Take over from start" tried to save the entry
 - fix: entries from the bot import with a slash in their name could not be opened

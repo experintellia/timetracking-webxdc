@@ -150,7 +150,9 @@ export class Tracker {
   issues(user: string, now: number): Issue[] {
     const running = this.running(user, now);
     const out: Issue[] = [];
-    for (const { id, start, end } of this.entriesOf(user)) {
+    const confirmed = new Map<string, number>();
+    for (const { id, start, end, confirmed: length } of this.entriesOf(user)) {
+      if (length !== undefined) confirmed.set(id, length);
       if (start > now + CLOCK_TOLERANCE || (end ?? 0) > now + CLOCK_TOLERANCE)
         out.push({ kind: "in-the-future", id });
       else if (end === undefined) {
@@ -159,7 +161,7 @@ export class Tracker {
     }
     const spans = this.spans(user, now);
     const isLong = (s: Span) =>
-      s.end - s.start > Math.max(VERY_LONG, this.entry(s.id)?.confirmed ?? 0);
+      s.end - s.start > Math.max(VERY_LONG, confirmed.get(s.id) ?? 0);
     for (const { id } of spans.filter(isLong))
       out.push({ kind: "very-long", id });
     // a very long entry can overlap hundreds of others; fixing it fixes them all

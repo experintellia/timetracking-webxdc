@@ -1,4 +1,3 @@
-import { DateTime } from "luxon";
 import { TaskEntry } from "./store";
 
 function inRange(point: number, start: number, end: number) {
@@ -41,23 +40,19 @@ export function getEntriesTouchingTimeframe(
   return entries.filter((entry) => isEntryTouchingTimeframe(entry, start, end));
 }
 
-export function getMonthsOfEntry(
-  entry: TaskEntry,
-): { month: number; year: number }[] {
-  const start = DateTime.fromMillis(entry.start);
-  const startMonth: { month: number; year: number } = {
-    month: start.month,
-    year: start.year,
-  };
-  let endMonth: { month: number; year: number } | null = null;
-  if (entry.end) {
-    const end = DateTime.fromMillis(entry.end);
-    if (startMonth.month === end.month && startMonth.year === end.year) {
-      return [startMonth];
-    } else {
-      return [startMonth, { month: end.month, year: end.year }];
-    }
-  } else {
-    return [startMonth];
-  }
+type Month = { month: number; year: number };
+
+const monthOf = (time: number): Month => {
+  const d = new Date(time);
+  return { month: d.getMonth() + 1, year: d.getFullYear() };
+};
+
+/** The months in which an entry starts and ends. */
+export function getMonthsOfEntry({ start, end }: TaskEntry): Month[] {
+  const first = monthOf(start);
+  if (!end) return [first];
+  const last = monthOf(end);
+  return first.month === last.month && first.year === last.year
+    ? [first]
+    : [first, last];
 }

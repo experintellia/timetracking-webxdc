@@ -45,14 +45,21 @@ export async function connect(
   );
   const tracker = new Tracker(core, webxdc.selfAddr);
   let loaded = false;
+  let shown = -1;
+  /** Not for the copy of an own update that the messenger returns, for example. */
+  const showChange = () => {
+    if (shown === core.revision) return;
+    shown = core.revision;
+    onChange();
+  };
 
   await webxdc.setUpdateListener((update) => {
     tracker.receive(update.payload, clock());
     if (core.clash) core.setDevice(takeNewId());
-    if (loaded && update.serial === update.max_serial) onChange();
+    if (loaded && update.serial === update.max_serial) showChange();
   }, 0);
   loaded = true;
-  onChange();
+  showChange();
 
   const send = (messages: Message[], document?: string) => {
     for (const payload of messages)
@@ -60,7 +67,7 @@ export async function connect(
         { payload, ...(document !== undefined && { document }) },
         "",
       );
-    if (messages.length) onChange();
+    showChange();
   };
 
   return {
