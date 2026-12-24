@@ -7,10 +7,12 @@ import {
   levels,
   parts,
   periodOf,
+  slices,
   split,
   suggest,
   summary,
   timeIn,
+  timeOfDay,
   type Unit,
   type Work,
 } from "../stats";
@@ -161,6 +163,56 @@ test("a summary counts days and entries, not pieces", () => {
     days: 1,
     entries: 2,
   });
+});
+
+test("time of day adds up, also in nights when the clocks change", () => {
+  for (const [day, next, twice] of [
+    ["2026-03-28", "2026-03-29", 0],
+    ["2026-10-24", "2026-10-25", 2 * HOUR],
+  ] as const) {
+    const start = clockTime(day, 22, 30);
+    const end = clockTime(next, 5, 15);
+    const hours = timeOfDay([{ id: "a", start, end }]);
+    expect(hours.reduce((a, b) => a + b, 0)).toBe(end - start);
+    expect(hours[22]).toBe(HOUR / 2);
+    expect(hours[2]).toBe(twice);
+    expect(hours[5]).toBe(HOUR / 4);
+  }
+});
+
+test("a pie has the biggest slices and one for the rest", () => {
+  const w = work(
+    Array.from({ length: 12 }, (_, i) => [`p${i}`, 20 - i] as [string, number]),
+  );
+  const items = split(w);
+  const pie = slices(items, items);
+  expect(pie.map((s) => s.name)).toEqual([
+    ...["p0", "p1", "p2", "p3", "p4", "p5", "p6"],
+    "5 others",
+  ]);
+  expect(pie.map((s) => s.color)).toEqual([0, 1, 2, 3, 4, 5, 6, -1]);
+  expect(pie.reduce((sum, s) => sum + s.ms, 0)).toBe(summary(w, new Map()).ms);
+  // eight items need no rest
+  expect(slices(items.slice(0, 8), items).at(-1)?.name).toBe("p7");
+});
+
+test("a project keeps its colour when others are missing", () => {
+  const items = split(
+    work(
+      Array.from(
+        { length: 12 },
+        (_, i) => [`p${i}`, 20 - i] as [string, number],
+      ),
+    ),
+  );
+  const some = [items[2]!, items[4]!, items[11]!, items[10]!];
+  const colors = slices(some, items).map((s) => [s.name, s.color]);
+  expect(colors).toEqual([
+    ["p2", 2],
+    ["p4", 4],
+    ["p10", 0],
+    ["p11", 1],
+  ]);
 });
 
 test("a monthly goal grows with the weekdays", () => {

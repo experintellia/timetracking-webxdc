@@ -150,6 +150,79 @@ export function timeIn(work: Piece[], periods: Period[]): number[] {
 export const inPeriod = (work: Work[], { from, to }: Period): Work[] =>
   within(work, from, to) as Work[];
 
+/** Time in each hour of the clock, 0 to 23, added up over all days. */
+export function timeOfDay(work: Piece[]): number[] {
+  const hours = Array<number>(24).fill(0);
+  for (const { start, end } of work)
+    for (let at = start; at < end; ) {
+      const d = new Date(at);
+      // the next full hour; counted from the minutes, because the clock can jump
+      const next =
+        at +
+        3_600_000 -
+        d.getMinutes() * 60_000 -
+        d.getSeconds() * 1000 -
+        d.getMilliseconds();
+      hours[d.getHours()]! += Math.min(next, end) - at;
+      at = next;
+    }
+  return hours;
+}
+
+// ---- pie -----------------------------------------------------------------------------
+
+export type Slice = {
+  /** missing for the rest, which has many small items */
+  path?: string;
+  name: string;
+  ms: number;
+  /** 0, 1, 2, … for the colour; -1 for the rest */
+  color: number;
+};
+
+/**
+ * The biggest items as slices and one for the rest. `everything` are the same
+ * items over all time. They decide the colours, so that a project looks the same
+ * in every period, unless a bigger one already has its colour.
+ */
+export function slices(
+  items: ProjectTime[],
+  everything: ProjectTime[],
+  max = 7,
+): Slice[] {
+  const byTime = [...items].sort((a, b) => b.ms - a.ms);
+  // a rest of one item can just as well be shown itself
+  const shown = byTime.slice(0, byTime.length === max + 1 ? max + 1 : max);
+  const rank = new Map(everything.map((item, i) => [item.path, i]));
+  const wanted = (path: string) => rank.get(path) ?? Infinity;
+
+  const colors = new Map<string, number>();
+  const free = new Set(Array.from({ length: max + 1 }, (_, i) => i));
+  for (const { path } of shown)
+    if (free.delete(wanted(path))) colors.set(path, wanted(path));
+  for (const { path } of shown)
+    if (!colors.has(path)) {
+      const [color] = free;
+      free.delete(color!);
+      colors.set(path, color!);
+    }
+
+  const out: Slice[] = shown.map(({ path, name, ms }) => ({
+    path,
+    name,
+    ms,
+    color: colors.get(path)!,
+  }));
+  const rest = byTime.slice(shown.length);
+  if (rest.length)
+    out.push({
+      name: `${rest.length} others`,
+      ms: rest.reduce((total, r) => total + r.ms, 0),
+      color: -1,
+    });
+  return out;
+}
+
 // ---- goals -------------------------------------------------------------------------
 
 /**

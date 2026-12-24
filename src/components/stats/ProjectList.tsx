@@ -1,7 +1,8 @@
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
-import type { ProjectTime } from "../../core";
+import type { ProjectTime, Slice } from "../../core";
 import { formatDuration } from "../../util";
+import { colorOf } from "./Pie";
 
 const orders = {
   time: (a: ProjectTime, b: ProjectTime) => b.ms - a.ms,
@@ -13,16 +14,20 @@ type Order = keyof typeof orders;
 /** Projects and tasks with their time. Those with something in them can be opened. */
 export function ProjectList({
   items,
+  slices,
   project,
   onOpen,
 }: {
   items: ProjectTime[];
+  /** of the pie, for the colours */
+  slices: Slice[];
   /** what is open now, "" for everything */
   project: string;
   onOpen: (path: string) => void;
 }) {
   const [order, setOrder] = useState<Order>("time");
   const total = items.reduce((sum, i) => sum + i.ms, 0);
+  const colors = new Map(slices.map((s) => [s.path, s.color]));
   const longest = Math.max(...items.map((i) => i.ms));
 
   return (
@@ -60,8 +65,11 @@ export function ProjectList({
                 />
               </span>
               <span
-                className="mt-0.5 block h-1 rounded bg-[--chart-1]"
-                style={{ width: `${(item.ms / longest) * 100}%` }}
+                className="mt-0.5 block h-1 rounded"
+                style={{
+                  width: `${(item.ms / longest) * 100}%`,
+                  background: colorOf(colors.get(item.path) ?? -1),
+                }}
               />
             </>
           );
