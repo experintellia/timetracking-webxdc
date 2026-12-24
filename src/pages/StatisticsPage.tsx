@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Bars } from "../components/stats/Bars";
 import { Calendar } from "../components/stats/Calendar";
-import { Goal } from "../components/stats/Goal";
+import { Balance, Goal } from "../components/stats/Goal";
 import { Heatmap } from "../components/stats/Heatmap";
 import { Pie } from "../components/stats/Pie";
 import { TimeOfDay } from "../components/stats/TimeOfDay";
@@ -288,6 +288,15 @@ export function StatisticsPage() {
           done={numbers.ms}
           month={period}
           canEdit={isMe}
+        />
+      )}
+
+      {(choice === "quarter" || choice === "year" || choice === "all") && (
+        <Balance
+          goal={goals.get(project) ?? 0}
+          done={numbers.ms}
+          period={period}
+          first={projectWork[0]?.start}
         />
       )}
 

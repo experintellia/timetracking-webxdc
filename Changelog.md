@@ -23,6 +23,7 @@
 - Export as CSV
 - Export of one project or one period from the statistics page
 - Send the statistics of any period or project as a picture
+- Over and undertime for a quarter, a year or all time, when there is a monthly goal
 - Backups keep goals, settings and confirmed lengths. The original app can still read them.
 - The import tells you how many entries were added
 - Faster with many entries: the screens are worked out once per change instead of several times

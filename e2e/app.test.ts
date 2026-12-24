@@ -208,6 +208,8 @@ test("a move to another chat with a backup", async () => {
   await phone.fill('input[name="hours"]', "30");
   await phone.click("Save");
   await phone.sees("Goal: 30 h");
+  await phone.choose("period", "all");
+  await phone.sees(/(over|under) your goal of 30 h per month/);
   await phone.click("More");
   await phone.click("Backup");
   await phone.click("Export Backup");

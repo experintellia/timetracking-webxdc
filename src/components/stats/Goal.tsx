@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { goalProgress, type Period } from "../../core";
+import { goalFor, goalProgress, periodOf, type Period } from "../../core";
 import { setGoal } from "../../store";
 import { formatDuration } from "../../util";
+import { describePeriod } from "./period";
 
 const HOUR = 3_600_000;
 
@@ -105,6 +106,42 @@ export function Goal({
           />
         )}
       </div>
+    </div>
+  );
+}
+
+/** Over or undertime in a longer period, compared with the monthly goal. */
+export function Balance({
+  goal,
+  done,
+  period,
+  first,
+}: {
+  goal: number;
+  done: number;
+  period: Period;
+  /** when the first work was; nothing is expected before that */
+  first?: number;
+}) {
+  const now = Date.now();
+  if (!goal || first === undefined) return null;
+  const counted = {
+    from: Math.max(period.from, periodOf("day", first).from),
+    to: Math.min(period.to, periodOf("day", now).to),
+  };
+  if (counted.from >= counted.to) return null;
+  const over = done - goalFor(goal * HOUR, counted);
+  return (
+    <div className="px-3 py-2 text-sm">
+      <p>
+        {Math.abs(over) < 60_000
+          ? "Exactly your goal"
+          : `${formatDuration(Math.abs(over))} ${over > 0 ? "over" : "under"} your goal`}{" "}
+        of {goal} h per month
+      </p>
+      <p className="opacity-70">
+        {describePeriod(counted, "range")}, Monday to Friday, holidays too
+      </p>
     </div>
   );
 }
