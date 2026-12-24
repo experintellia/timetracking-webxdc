@@ -7,8 +7,8 @@ test("people are listed once, with their name and linked accounts", () => {
   const dana = device("c", "dana");
   const all = [
     ...me.start("mine", T0),
-    ...work.start("at work", T0),
-    ...dana.start("hers", T0),
+    ...work.start("at work", T0 + 1),
+    ...dana.start("hers", T0 + 2),
     ...dana.introduce("Dana", T0),
   ];
   for (const t of [me, work, dana]) deliver(t, all);
