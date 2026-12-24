@@ -34,6 +34,12 @@ Running all tests:
 yarn test
 ```
 
+Building the app and using it in Chrome, with several simulated devices (set `CHROME` to the path of the program if it is not found):
+
+```sh
+yarn e2e
+```
+
 Fix formatting:
 
 ```sh

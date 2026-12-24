@@ -1,0 +1,247 @@
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { Chat, type Device } from "./chat";
+
+const HOUR = 3_600_000;
+
+let chat: Chat;
+beforeEach(async () => {
+  chat = await Chat.open();
+});
+afterEach(async () => {
+  const errors = chat.devices.flatMap((d) => d.errors);
+  await chat.close();
+  expect(errors).toEqual([]);
+});
+
+/** Everything but running clocks. */
+const still = async (device: Device) =>
+  (await device.text()).replace(/\d+:\d+:\d+|\d+ ?s\b/g, "");
+
+const entry = (id: string, label: string, hoursAgo: number, hours?: number) => {
+  const start = Date.now() - hoursAgo * HOUR;
+  return {
+    id,
+    label,
+    start,
+    ...(hours !== undefined && { end: start + hours * HOUR }),
+  };
+};
+
+test("one person on two devices, another one in the same chat", async () => {
+  const phone = await chat.join("sam@x", "Sam");
+  const laptop = await chat.join("sam@x", "Sam");
+  const dana = await chat.join("dana@x", "Dana");
+
+  await phone.sees("Start your first task");
+  await phone.start("website: design");
+  await laptop.sees(/website: design\s+0:00:\d\d/);
+  await laptop.start("meeting");
+  await phone.sees(/meeting\s+0:00:\d\d/);
+
+  await dana.start("her task");
+  await phone.sees("Showing");
+  // it did not stop the timer of Sam
+  await phone.sees(/meeting\s+0:00:\d\d/);
+  await phone.page.select("select", "dana@x");
+  await phone.click("Entries");
+  await phone.sees("her task");
+  expect(await phone.text()).not.toMatch(/delete/i);
+});
+
+test("both devices start a task while offline", async () => {
+  const phone = await chat.join("sam@x");
+  const laptop = await chat.join("sam@x");
+  await phone.start("before");
+  await laptop.sees("before");
+
+  phone.offline = laptop.offline = true;
+  await phone.start("on the phone");
+  await laptop.start("on the laptop");
+  await laptop.start("on the laptop again");
+  await laptop.sees(/laptop again\s+0:00:\d\d/);
+  phone.goOnline();
+  laptop.goOnline();
+
+  for (const device of [phone, laptop]) {
+    await device.click("Entries");
+    await device.sees("on the phone");
+    await device.sees("on the laptop again");
+    await device.sees("to check");
+  }
+  await expect.poll(() => still(phone)).toBe(await still(laptop));
+
+  const before = await still(laptop);
+  await laptop.open();
+  await laptop.click("Entries");
+  await laptop.sees("on the laptop again");
+  await expect.poll(() => still(laptop)).toBe(before);
+});
+
+test("a timer that was forgotten over night", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.import([entry("1", "night shift", 13.5)]);
+  await phone.click("Track");
+  await phone.sees(/night shift\s+13:3\d:\d\d/);
+  await phone.click("Forgot to stop?");
+  await phone.sees("When did you stop?");
+  await phone.page.evaluate(() =>
+    [...document.querySelectorAll("button")]
+      .find((b) => b.textContent!.includes("4 h 00 min"))!
+      .click(),
+  );
+  await phone.sees("Continue");
+  await phone.sees("Today");
+  await phone.click("Entries");
+  await phone.sees(/night shift[\s\S]*4\sh/);
+});
+
+test("problems are fixed with one tap", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.import([
+    entry("1", "outer", 9, 4),
+    entry("2", "inner", 7, 1),
+    entry("3", "long", 40, 14),
+  ]);
+  await phone.click("Entries");
+  await phone.sees("2 things to check");
+  await phone.click("fix entry");
+  await phone.click("It really took");
+  await phone.sees("1 thing to check");
+  await phone.click("fix entry");
+  await phone.click('Split "outer" around "inner"');
+  await expect.poll(() => phone.text()).not.toMatch(/to check/);
+});
+
+test("deleting, restoring and editing an entry", async () => {
+  const phone = await chat.join("sam@x");
+  const laptop = await chat.join("sam@x");
+  await phone.import([entry("a/b: 100%", "odd id", 5, 1)]);
+  await phone.click("Entries");
+  await phone.click("delete entry");
+  await phone.click("Delete Entry");
+  await laptop.click("Entries");
+  await laptop.sees("No Entries yet");
+  await laptop.click("menu");
+  await laptop.click("Show Deleted");
+  await laptop.click("restore entry");
+  await phone.sees("odd id");
+
+  await phone.click("edit entry");
+  await phone.fill('input[name="label"]', "better: name");
+  await phone.click("Save Changes");
+  await phone.sees('renamed to "better: name"');
+  await laptop.sees("better: name");
+});
+
+test("naming tasks afterwards", async () => {
+  const phone = await chat.join("sam@x");
+  const laptop = await chat.join("sam@x");
+  await phone.click("More");
+  await phone.click("Options");
+  await phone.click("Name tasks afterwards");
+  await phone.click("Track");
+  await laptop.sees("Your day has not started");
+  await phone.click("Start day");
+  await phone.sees("Unnamed");
+  await new Promise((done) => setTimeout(done, 1100));
+  await phone.fill('input[aria-label="What did you do?"]', "website: design");
+  await phone.click("Save");
+  await laptop.sees(/Today[\s\S]+website: design/);
+});
+
+test("every view of the statistics", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.import([
+    entry("1", "website: relaunch: build", 30, 2),
+    entry("2", "website: hosting", 27, 1),
+    entry("3", "core: tests", 25, 1),
+    entry("4", "website: relaunch: build", 24 * 400, 3),
+  ]);
+  await phone.click("Statistics");
+  for (const view of [
+    "day",
+    "week",
+    "month",
+    "quarter",
+    "year",
+    "custom",
+    "all",
+  ]) {
+    await phone.choose("period", view);
+    await phone.sees("day by day");
+  }
+  await phone.sees("7 h 00 min");
+
+  await phone.click("website");
+  await phone.sees("All › website");
+  await phone.sees("6 h 00 min");
+  await phone.click("Rename");
+  await phone.fill('input[aria-label="new name"]', "site");
+  await phone.page.keyboard.press("Enter");
+  await phone.sees("All › site");
+  await phone.click("relaunch");
+  await phone.sees("All › site › relaunch");
+  await phone.page.goBack();
+  await phone.sees("6 h 00 min");
+});
+
+test("a move to another chat with a backup", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.import([
+    entry("1", "garden: weeds", 40, 14),
+    entry("2", "garden: hedge", 5, 1),
+  ]);
+  await phone.click("Entries");
+  await phone.click("fix entry");
+  await phone.click("It really took");
+  await phone.click("Statistics");
+  await phone.choose("period", "month");
+  await phone.click("Set a monthly goal");
+  await phone.fill('input[name="hours"]', "30");
+  await phone.click("Save");
+  await phone.sees("Goal: 30 h");
+  await phone.click("More");
+  await phone.click("Backup");
+  await phone.click("Export Backup");
+  await phone.click("Export Spreadsheet");
+  await phone.click("Export CSV");
+  await expect.poll(() => phone.files.length).toBe(3);
+  const [backup, ods, csv] = phone.files;
+  expect(ods!.data.subarray(0, 2).toString()).toBe("PK");
+  expect(csv!.data.toString()).toContain("garden: weeds");
+
+  const other = await Chat.open();
+  try {
+    const next = await other.join("sam@y");
+    await next.importFile(backup!.data.toString());
+    await next.click("Entries");
+    await next.sees("garden: weeds");
+    expect(await next.text()).not.toMatch(/to check/);
+    await next.click("Statistics");
+    await next.choose("period", "month");
+    await next.sees("Goal: 30 h");
+    expect(next.errors).toEqual([]);
+  } finally {
+    await other.close();
+  }
+});
+
+test("two accounts of one person", async () => {
+  const home = await chat.join("sam@x", "Sam");
+  const work = await chat.join("sam@work", "Sam at work");
+  await home.start("private task");
+  await work.start("work task");
+  await work.click("More");
+  await work.click("Options");
+  await work.click("Advanced: my other accounts");
+  await work.choose("account", "sam@x");
+  await work.click("This is also me");
+  await work.sees("has to confirm");
+  await home.click("More");
+  await home.click("Options");
+  await home.click("Confirm");
+  await work.sees("is linked");
+  await work.click("Entries");
+  await work.sees("private task");
+  expect(await work.text()).not.toContain("Showing");
+});

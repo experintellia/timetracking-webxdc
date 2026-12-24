@@ -18,6 +18,6 @@ jobs:
       - name: test
         run: |
           yarn test
-      - name: build
+      - name: build and test in the browser
         run: |
-          yarn build
+          yarn e2e
