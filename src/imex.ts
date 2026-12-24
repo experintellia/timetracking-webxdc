@@ -1,6 +1,7 @@
 import { DateTime, Duration, WeekdayNumbers } from "luxon";
-import { writeCsv, writeOds } from "./core";
-import type { ImportedEntry, TaskEntry } from "./store";
+import { writeCsv, writeOds, type BackupEntry } from "./core";
+import type { Fields } from "./core/format";
+import type { TaskEntry } from "./store";
 
 type SimonsBotFormatEntry = {
   /** date in DD.MM.YY example "01.03.23" */
@@ -126,10 +127,10 @@ export function import_from_simons_bot_format(data: SimonsBotFormatEntry[]) {
   }
 
   // convert to our task entry format
-  const entries: ImportedEntry[] = [];
+  const entries: BackupEntry[] = [];
 
   for (const data_entry of data) {
-    const entry: ImportedEntry = {
+    const entry: BackupEntry = {
       // generate a deteministic fake label from data
       id: `import-${data_entry.label}-${data_entry.start}-${data_entry.day}`,
       label: data_entry.label,
@@ -200,6 +201,8 @@ export type ExportFormatVersion1 = {
   what: "timetracking Webxdc data";
   format_version: 1;
   content: TaskEntryVersion1[];
+  /** settings and goals of the person, which the original app ignores */
+  settings?: Fields;
 };
 
 export type TaskEntryVersion1 = {
@@ -216,9 +219,14 @@ export type TaskEntryVersion1 = {
   is_break?: boolean;
   /** Whether entry is was automaticaly ended by the next entry */
   auto?: true;
+  /** the user said that it really is this long, in ms */
+  confirmed?: number;
 };
 
-export function export_own_format(content: TaskEntryVersion1[]) {
+export function export_own_format(
+  content: TaskEntryVersion1[],
+  settings: Fields,
+) {
   const sorted = content
     .filter(({ deleted }) => !deleted)
     .sort((a, b) => a.start - b.start);
@@ -231,6 +239,7 @@ export function export_own_format(content: TaskEntryVersion1[]) {
     what: "timetracking Webxdc data",
     format_version: 1,
     content: sorted,
+    settings,
   } as ExportFormatVersion1);
   window.webxdc.sendToChat({
     file: { name: `${filename}.ttxdc.json`, plainText },
