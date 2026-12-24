@@ -82,19 +82,50 @@ html {
   @apply m-0.5 w-5;
 }
 
-/* Colors of the charts. Text never uses them, only the marks do. */
+/* Colors of the charts. Text never uses them, only the marks do. The order of the
+   first eight keeps neighbours apart for people with color blindness. */
 .chart {
   --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+  --chart-heat-1: #cce3fd;
+  --chart-heat-2: #84b9f3;
+  --chart-heat-3: #338ced;
+  --chart-heat-4: #1b64be;
+  --chart-heat-5: #0e3d7e;
+  --chart-rest: #9a9a9a;
+  --chart-empty: #ececec;
   --chart-line: #e2e2e2;
   --chart-track: #cce3fd;
   --chart-muted: #666666;
+  --chart-surface: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   .chart {
     --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+    --chart-6: #0aac23;
+    --chart-7: #9887ef;
+    --chart-8: #eb6263;
+    --chart-heat-1: #0e3d7e;
+    --chart-heat-2: #1757ac;
+    --chart-heat-3: #257de0;
+    --chart-heat-4: #6aabf1;
+    --chart-heat-5: #b6d5f8;
+    --chart-rest: #7d7d7d;
+    --chart-empty: #353535;
     --chart-line: #444444;
     --chart-track: #0e3d7e;
     --chart-muted: #a8a8a8;
+    --chart-surface: #1d232a;
   }
 }

@@ -3,11 +3,13 @@ import {
   ChevronRightIcon,
   ChartPieIcon,
 } from "@heroicons/react/24/outline";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ActivityMap } from "../components/stats/ActivityMap";
 import { Bars } from "../components/stats/Bars";
 import { Goal } from "../components/stats/Goal";
+import { Heatmap } from "../components/stats/Heatmap";
+import { Pie } from "../components/stats/Pie";
+import { TimeOfDay } from "../components/stats/TimeOfDay";
 import { ProjectList } from "../components/stats/ProjectList";
 import {
   barUnit,
@@ -25,6 +27,7 @@ import {
   parts,
   perDay,
   periodOf,
+  slices,
   split,
   summary,
   timeIn,
@@ -78,24 +81,32 @@ export function StatisticsPage() {
   const unit = barUnit(choice, period);
 
   const { from, to } = period;
-  const { items, numbers, bars, times } = useMemo(() => {
-    const work = inPeriod(
-      allWork.filter((w) => isIn(w.label, project)),
-      { from, to },
-    );
+  // everything about the project, in all periods
+  const projectWork = useMemo(
+    () => allWork.filter((w) => isIn(w.label, project)),
+    [allWork, project],
+  );
+  const { work, items, pie, numbers, bars, times } = useMemo(() => {
+    const work = inPeriod(projectWork, { from, to });
+    const items = split(work, project);
     const bars = parts({ from, to }, unit);
     return {
-      items: split(work, project),
+      work,
+      items,
+      pie: slices(items, split(projectWork, project)),
       numbers: summary(work, perDay(work)),
       bars,
       times: timeIn(work, bars),
     };
-  }, [allWork, project, from, to, unit]);
-
-  const show = (changes: Record<string, string | null>, replace?: boolean) => {
+  }, [projectWork, project, from, to, unit]);
+  const [selectedSlice, setSelectedSlice] = useState<number | null>(null);
+  // also when the back button changes what is shown
+  useEffect(() => {
     setSelectedBar(null);
-    change(changes, replace);
-  };
+    setSelectedSlice(null);
+  }, [project, from, to]);
+  const slice = selectedSlice === null ? undefined : pie[selectedSlice];
+
   const canStep = choice !== "all" && choice !== "custom";
   const selected = selectedBar === null ? undefined : bars[selectedBar];
 
@@ -108,7 +119,7 @@ export function StatisticsPage() {
           value={choice}
           onChange={(ev) => {
             const next = ev.target.value as Choice;
-            show(
+            change(
               next === "custom"
                 ? { show: next, from: dayOf(from), to: dayOf(to - 1) }
                 : // go to the part of the period that is closest to today
@@ -127,7 +138,7 @@ export function StatisticsPage() {
             aria-label="earlier"
             className="btn btn-square btn-sm"
             onClick={() =>
-              show({ at: String(periodOf(choice, from, -1).from) })
+              change({ at: String(periodOf(choice, from, -1).from) })
             }
           >
             <ChevronLeftIcon className="w-5" />
@@ -143,7 +154,7 @@ export function StatisticsPage() {
                 className="input input-bordered input-sm min-w-0 px-1"
                 value={dayOf(name === "from" ? from : to - 1)}
                 onChange={(ev) =>
-                  ev.target.value && show({ [name]: ev.target.value })
+                  ev.target.value && change({ [name]: ev.target.value })
                 }
               />
             ))}
@@ -158,7 +169,7 @@ export function StatisticsPage() {
             aria-label="later"
             className="btn btn-square btn-sm"
             disabled={to > now}
-            onClick={() => show({ at: String(to) })}
+            onClick={() => change({ at: String(to) })}
           >
             <ChevronRightIcon className="w-5" />
           </button>
@@ -169,7 +180,7 @@ export function StatisticsPage() {
         <nav aria-label="project" className="px-3 pb-1 text-sm">
           <button
             className="underline"
-            onClick={() => show({ project: null }, false)}
+            onClick={() => change({ project: null }, false)}
           >
             All
           </button>
@@ -181,7 +192,7 @@ export function StatisticsPage() {
               ) : (
                 <button
                   className="underline"
-                  onClick={() => show({ project: path }, false)}
+                  onClick={() => change({ project: path }, false)}
                 >
                   {path.split(": ").at(-1)}
                 </button>
@@ -236,7 +247,7 @@ export function StatisticsPage() {
                   <button
                     className="underline"
                     onClick={() =>
-                      show({ show: unit, at: String(selected.from) }, false)
+                      change({ show: unit, at: String(selected.from) }, false)
                     }
                   >
                     Open this {unit}
@@ -245,15 +256,36 @@ export function StatisticsPage() {
               </>
             )}
           </p>
+          {pie.length > 1 && (
+            <>
+              <Pie
+                slices={pie}
+                selected={selectedSlice}
+                onSelect={setSelectedSlice}
+              />
+              {slice && (
+                <p className="px-3 text-center text-sm" role="status">
+                  {slice.name}: {formatDuration(slice.ms)},{" "}
+                  {Math.round((slice.ms / numbers.ms) * 100)}%
+                </p>
+              )}
+            </>
+          )}
           <ProjectList
             items={items}
+            slices={pie}
             project={project}
-            onOpen={(path) => show({ project: path }, false)}
+            onOpen={(path) => change({ project: path }, false)}
           />
+          <TimeOfDay work={work} days={numbers.days} />
         </>
       )}
-      <div className="divider">Current Year</div>
-      <ActivityMap />
+      <Heatmap
+        work={projectWork}
+        year={periodOf("year", Math.min(now, to - 1))}
+        shown={period}
+        onOpenWeek={(time) => change({ show: "week", at: String(time) }, false)}
+      />
     </div>
   );
 }

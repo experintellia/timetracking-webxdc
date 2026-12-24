@@ -12,6 +12,7 @@
 - Deleted entries can be restored
 - Projects and sub-projects: write them into the label, as in `website: relaunch: build`. The app suggests what fits while you type.
 - New statistics page: week, month, quarter, year, all time or any range, for everything or for one project
+- Own pie chart, year map and time of day chart instead of the chart libraries, also per project. The app file is 50 kB smaller, and the charts work in dark mode.
 - Monthly goals, in total and per project
 - Option to name tasks afterwards, as in gtimelog. It belongs to a person and is off at first.
 - Export as a spreadsheet (.ods) whose totals follow when you edit it
