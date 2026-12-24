@@ -263,15 +263,31 @@ export function goalProgress(
   month: Period,
   now: number,
 ): { left: number; expected: number } {
-  const weekdays = parts(month, "day").filter(({ from }) => {
-    const day = new Date(from).getDay();
-    return day !== 0 && day !== 6;
-  });
-  const past = weekdays.filter(({ from }) => from <= now).length;
+  const to = Math.min(month.to, periodOf("day", now).to);
   return {
     left: goal - done,
-    expected: weekdays.length ? (goal * past) / weekdays.length : 0,
+    expected: goalFor(goal, { from: month.from, to }),
   };
+}
+
+/**
+ * What a monthly goal adds up to between two times, when the weekdays of each
+ * month share it equally. Weekdays that are only partly inside count as a whole.
+ */
+export function goalFor(goal: number, { from, to }: Period): number {
+  if (from >= to) return 0;
+  const first = periodOf("month", from).from;
+  let sum = 0;
+  for (const month of parts({ from: first, to }, "month")) {
+    const { from: start, to: end } = periodOf("month", month.from);
+    const weekdays = parts({ from: start, to: end }, "day").filter((day) => {
+      const weekday = new Date(day.from).getDay();
+      return weekday !== 0 && weekday !== 6;
+    });
+    const counted = weekdays.filter((day) => day.to > from && day.from < to);
+    sum += (goal * counted.length) / weekdays.length;
+  }
+  return sum;
 }
 
 // ---- typing labels --------------------------------------------------------------------

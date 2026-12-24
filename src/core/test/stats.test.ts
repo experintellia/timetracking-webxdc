@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import {
   calendar,
   cleanLabel,
+  goalFor,
   goalProgress,
   inPeriod,
   isIn,
@@ -267,6 +268,24 @@ test("a monthly goal grows with the weekdays", () => {
     expected: 46,
   });
   expect(goalProgress(46, 0, month, month.from - 1).expected).toBe(0);
+});
+
+test("a goal over several months counts each month once", () => {
+  const goal = 46 * HOUR;
+  const year = periodOf("year", T0);
+  expect(goalFor(goal, year) / HOUR).toBeCloseTo(12 * 46);
+  expect(goalFor(goal, periodOf("quarter", T0)) / HOUR).toBeCloseTo(3 * 46);
+  // December 2026 has 23 weekdays: the 18th is a Friday, then a weekend
+  const from = clockTime("2026-12-18", 0, 0);
+  const day = (d: string) => clockTime(d, 0, 0);
+  expect(goalFor(goal, { from, to: day("2026-12-19") })).toBe(2 * HOUR);
+  expect(goalFor(goal, { from, to: day("2026-12-21") })).toBe(2 * HOUR);
+  expect(goalFor(goal, { from, to: day("2026-12-22") })).toBe(4 * HOUR);
+  // the end of one month and the start of the next, with different weekdays
+  expect(
+    goalFor(goal, { from: day("2026-11-30"), to: day("2026-12-02") }) / HOUR,
+  ).toBeCloseTo(46 / 21 + 2 * 1);
+  expect(goalFor(goal, { from, to: from })).toBe(0);
 });
 
 test("suggestions complete the level that is being typed", () => {
