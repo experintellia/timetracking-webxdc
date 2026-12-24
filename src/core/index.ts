@@ -7,6 +7,7 @@ export * from "./stats";
 export * from "./time";
 export {
   Tracker,
+  type BackupEntry,
   type Entry,
   type Issue,
   type NewEntry,

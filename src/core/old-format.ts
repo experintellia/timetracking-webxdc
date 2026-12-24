@@ -1,12 +1,10 @@
-// Updates and backups of the original timetracking-webxdc app.
+// Updates of the original timetracking-webxdc app, and backups, whose format is the same.
 import type { SyncCore } from "./core";
 import type { Fields } from "./format";
-import type { NewEntry } from "./tracker";
+import { isSetting, type BackupEntry } from "./tracker";
 
 const isObject = (x: unknown): x is Record<string, unknown> =>
   typeof x === "object" && x !== null && !Array.isArray(x);
-
-type BackupEntry = NewEntry & { id: string };
 
 function readEntry(x: unknown): BackupEntry | undefined {
   if (
@@ -22,6 +20,7 @@ function readEntry(x: unknown): BackupEntry | undefined {
     start: x.start as number,
     ...(Number.isFinite(x.end) && { end: x.end as number }),
     isBreak: x.is_break === true,
+    ...(Number.isFinite(x.confirmed) && { confirmed: x.confirmed as number }),
   };
 }
 
@@ -38,10 +37,13 @@ const isEndOfMonth = (time: number) =>
  */
 export function readBackups(files: string[]): {
   entries: BackupEntry[];
+  /** of the person, which the original app does not write */
+  settings: Fields;
   /** entries that could not be read */
   broken: number;
 } {
   const found = new Map<string, BackupEntry>();
+  const settings: Fields = {};
   let broken = 0;
   for (const text of files) {
     const data: unknown = JSON.parse(text);
@@ -53,6 +55,13 @@ export function readBackups(files: string[]): {
       throw new Error("This is not a backup of the time tracking app.");
     if (data.format_version > 1)
       throw new Error("This backup comes from a newer version of the app.");
+    if (isObject(data.settings))
+      for (const [field, value] of Object.entries(data.settings))
+        if (
+          isSetting(field) &&
+          ["string", "number", "boolean"].includes(typeof value)
+        )
+          settings[field] = value as Fields[string];
     for (const x of data.content) {
       const e = readEntry(x);
       if (!e) {
@@ -73,7 +82,7 @@ export function readBackups(files: string[]): {
   const entries = [...found.values()];
   for (const e of entries)
     if (e.end !== undefined && isEndOfMonth(e.end)) delete e.end;
-  return { entries, broken };
+  return { entries, settings, broken };
 }
 
 /** Applies an update of the old app, in case its chat is kept. Creating something loses against any edit. */

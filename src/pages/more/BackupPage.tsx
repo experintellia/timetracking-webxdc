@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 import { useEffect, useRef, useState } from "react";
 import { readBackups } from "../../core";
-import { getSpans, importEntries, useStore } from "../../store";
+import { getSettings, getSpans, importEntries, useStore } from "../../store";
 import { getEntriesTouchingTimeframe } from "../../entryMaths";
 import {
   export_own_format,
@@ -35,7 +35,7 @@ export function BackupPage() {
     try {
       const texts = await Promise.all(files.map((file) => file.text()));
       // IDEA: check/guess format, then we'd only need one button
-      const { entries, broken } =
+      const { entries, broken, settings } =
         format === "AppFormat"
           ? readBackups(texts)
           : {
@@ -43,8 +43,9 @@ export function BackupPage() {
                 import_from_simons_bot_format(JSON.parse(text)),
               ),
               broken: 0,
+              settings: {},
             };
-      const { added, skipped } = importEntries(entries, importOwner);
+      const { added, skipped } = importEntries(entries, importOwner, settings);
       setMessage(
         [
           `Imported ${added} entries.`,
@@ -105,7 +106,7 @@ export function BackupPage() {
     if (format === "BotFormat") {
       export_to_simons_bot_format(entries);
     } else if (format === "AppFormat") {
-      export_own_format(entries);
+      export_own_format(entries, getSettings());
     }
   };
 
@@ -127,10 +128,6 @@ export function BackupPage() {
           <p>
             This is useful when you want to update to a new version or just a
             new instance of this xdc app that was posted in another chat.
-          </p>
-          <p>
-            Importing-from and exporting-to other apps could also be available
-            here in the future.
           </p>
           <h1 className="py-1 text-xl">Import</h1>
           {people.length > 1 && (
@@ -219,8 +216,9 @@ export function BackupPage() {
             <p>Export is disabled because there are no entries</p>
           )}
           <p>
-            The export does not include action history, it just includes the
-            task entries. Deleted entries are also not exported.
+            A backup holds the entries, goals and settings of one person. The
+            history of changes and deleted entries are left out. The spreadsheet
+            and the CSV file are for other programs and cannot be imported.
           </p>
         </div>
       </div>

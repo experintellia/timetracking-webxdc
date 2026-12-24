@@ -12,6 +12,7 @@ import {
   type Person,
   type Tracker,
   type Work,
+  type BackupEntry,
   within,
 } from "./core";
 import type { Fields } from "./core/format";
@@ -29,6 +30,8 @@ export type TaskEntry = {
   deleted?: true;
   /** breaks are not counted */
   is_break?: boolean;
+  /** the user said that it really is this long, in ms */
+  confirmed?: number;
 };
 
 type LabelData = {
@@ -95,6 +98,7 @@ const toTaskEntry = (e: Entry): TaskEntry => ({
   ...(e.end !== undefined && { end: e.end, duration: e.end - e.start }),
   ...(e.deleted && { deleted: true }),
   is_break: e.isBreak,
+  ...(e.confirmed !== undefined && { confirmed: e.confirmed }),
 });
 
 /** Everything the screens need to know about one person. */
@@ -277,18 +281,25 @@ export function createEntry(
   );
 }
 
-export type ImportedEntry = Parameters<Tracker["import"]>[0][number];
-
 /** Entries that are already here are skipped. */
-export function importEntries(entries: ImportedEntry[], owner: string) {
+export function importEntries(
+  entries: BackupEntry[],
+  owner: string,
+  settings?: Fields,
+) {
   const { messages, added, skipped } = theConnection().tracker.import(
     entries,
     owner,
     Date.now(),
+    settings,
   );
   send(messages);
   return { added, skipped };
 }
+
+/** Settings and goals of the shown person, for a backup. */
+export const getSettings = () =>
+  theConnection().tracker.settingsOf(useStore.getState().person);
 
 export function setDocumentTitle(newTitle: string) {
   send(theConnection().tracker.setTitle(newTitle, Date.now()), newTitle);

@@ -19,6 +19,8 @@ export type Entry = {
 
 export type NewEntry = Omit<Entry, "id" | "owner" | "deleted" | "confirmed">;
 
+export type BackupEntry = NewEntry & Pick<Entry, "id" | "confirmed">;
+
 export type Issue =
   | { kind: "never-stopped"; id: string }
   | { kind: "ends-before-start"; id: string }
@@ -40,6 +42,9 @@ export type ImportResult = {
   /** already here, including deleted ones, which stay deleted */
   skipped: number;
 };
+
+/** Fields of a person that belong in a backup. */
+export const isSetting = (field: string) => /^(set|goal):/.test(field);
 
 /** Clocks are rarely exact, so a start slightly in the future is fine. */
 const CLOCK_TOLERANCE = 5 * 60_000;
@@ -287,27 +292,44 @@ export class Tracker {
   }
 
   /**
-   * Adds entries from a backup for `owner`. They lose against every edit that
-   * was made in the app, so importing an old backup never undoes work.
+   * Adds entries and settings from a backup for `owner`. They lose against every
+   * edit that was made in the app, so importing an old backup never undoes work.
    */
   import(
-    entries: (NewEntry & { id: string })[],
+    entries: BackupEntry[],
     owner: string,
     now: number,
+    settings: Fields = {},
   ): ImportResult {
     const fresh = entries.filter((e) => !this.entry(e.id));
+    const known = this.core.get("p:" + owner);
+    const newSettings = Object.entries(settings).filter(
+      ([field]) => isSetting(field) && known[field] === undefined,
+    );
     const messages = this.core.edit(
-      fresh.map(({ id, label, start, end, isBreak }) => ({
-        key: "e:" + id,
-        fields: {
-          label,
-          start,
-          owner,
-          ...(end !== undefined && { end }),
-          ...(isBreak && { isBreak }),
-        },
-        stamp: 0,
-      })),
+      [
+        ...fresh.map(({ id, label, start, end, isBreak, confirmed }) => ({
+          key: "e:" + id,
+          fields: {
+            label,
+            start,
+            owner,
+            ...(end !== undefined && { end }),
+            ...(isBreak && { isBreak }),
+            ...(confirmed !== undefined && { confirmed }),
+          },
+          stamp: 0,
+        })),
+        ...(newSettings.length
+          ? [
+              {
+                key: "p:" + owner,
+                fields: Object.fromEntries(newSettings),
+                stamp: 0,
+              },
+            ]
+          : []),
+      ],
       now,
     );
     return {
@@ -327,6 +349,17 @@ export class Tracker {
     }
   }
 
+  /** Settings and goals of a person in the form that a backup keeps. */
+  settingsOf(user: string): Fields {
+    const out: Fields = {};
+    for (const account of [...this.accountsOf(user)].reverse())
+      for (const [field, value] of Object.entries(
+        this.core.get("p:" + account),
+      ))
+        if (isSetting(field) && value !== undefined) out[field] = value;
+    return out;
+  }
+
   changeSetting(name: string, value: Fields[string], now: number): Message[] {
     return this.core.edit(
       [{ key: "p:" + this.user, fields: { ["set:" + name]: value } }],
@@ -337,13 +370,9 @@ export class Tracker {
   /** Hours per month by project, "" is for everything. */
   goals(user: string): Map<string, number> {
     const out = new Map<string, number>();
-    for (const account of [...this.accountsOf(user)].reverse())
-      for (const [field, value] of Object.entries(
-        this.core.get("p:" + account),
-      ))
-        if (field.startsWith("goal:") && typeof value === "number")
-          out.set(field.slice(5), value);
-    for (const [project, hours] of out) if (!(hours > 0)) out.delete(project);
+    for (const [field, value] of Object.entries(this.settingsOf(user)))
+      if (field.startsWith("goal:") && typeof value === "number" && value > 0)
+        out.set(field.slice(5), value);
     return out;
   }
 

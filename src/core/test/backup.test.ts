@@ -57,6 +57,43 @@ describe("backups of the old app", () => {
     expect(view(a)).toBe(before);
   });
 
+  test("goals, settings and confirmed lengths survive a move to another chat", () => {
+    const a = device("a");
+    const long = { ...oldEntries(1)[0]!, confirmed: 14 * HOUR };
+    a.setGoal("website", 40, T0);
+    a.setGoal("removed", 5, T0);
+    a.setGoal("removed", 0, T0 + 1);
+    a.changeSetting("afterwards", true, T0);
+    const file = JSON.stringify({
+      format_version: 1,
+      content: [long],
+      settings: { ...a.settingsOf("me"), name: "x", "goal:bad": null },
+    });
+
+    const { entries, settings } = readBackups([file]);
+    // the address of an account differs from chat to chat
+    const b = device("b", "me again");
+    b.setGoal("mine", 1, T0);
+    const { messages } = b.import(entries, "me again", T0, settings);
+    expect(messages).toHaveLength(1);
+    expect(b.goals("me again")).toEqual(
+      new Map([
+        ["website", 40],
+        ["mine", 1],
+      ]),
+    );
+    expect(b.setting("afterwards")).toBe(true);
+    expect(b.nameOf("me again")).toBe("me again");
+    expect(b.entries()[0]!.confirmed).toBe(14 * HOUR);
+
+    // what was changed since then stays, and a second import does nothing
+    b.setGoal("website", 20, T0 + 1);
+    expect(b.import(entries, "me again", T0 + 2, settings).messages).toEqual(
+      [],
+    );
+    expect(b.goals("me again").get("website")).toBe(20);
+  });
+
   test("two devices import the same file while offline", () => {
     const { entries } = readBackups([backup(oldEntries(3))]);
     const x = device("a").import(entries, "me", T0).messages;
