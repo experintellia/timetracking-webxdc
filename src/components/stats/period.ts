@@ -1,8 +1,16 @@
 import { dayOf, periodOf, weekOf, type Period, type Unit } from "../../core";
 
-export type Choice = "week" | "month" | "quarter" | "year" | "all" | "custom";
+export type Choice =
+  | "day"
+  | "week"
+  | "month"
+  | "quarter"
+  | "year"
+  | "all"
+  | "custom";
 
 export const choices: { value: Choice; label: string }[] = [
+  { value: "day", label: "Day" },
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
   { value: "quarter", label: "Quarter" },
@@ -34,7 +42,12 @@ export function describePeriod(period: Period, unit: Unit | "range"): string {
   const { from } = period;
   switch (unit) {
     case "day":
-      return format(from, { weekday: "short", day: "numeric", month: "short" });
+      return format(from, {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        ...(!sameYear(from, Date.now()) && { year: "numeric" }),
+      });
     case "week":
       return `Week ${weekOf(dayOf(from)).week}, ${dayRange(period)}`;
     case "month":
@@ -66,7 +79,7 @@ export function describeBar({ from }: Period, unit: Unit): string {
 
 /** Which bars show a period best. */
 export function barUnit(choice: Choice, { from, to }: Period): Unit {
-  if (choice === "week" || choice === "month") return "day";
+  if (choice === "day" || choice === "week" || choice === "month") return "day";
   if (choice === "quarter") return "week";
   if (choice === "year") return "month";
   const days = (to - from) / DAY;

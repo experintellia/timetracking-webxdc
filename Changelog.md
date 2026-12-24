@@ -11,6 +11,7 @@
 - fix: unreadable dialogs in dark mode
 - Deleted entries can be restored
 - Projects and sub-projects: write them into the label, as in `website: relaunch: build`. The app suggests what fits while you type.
+- Calendar of a day or week on the statistics page, with the names of the tasks
 - Projects and tasks can be renamed in all entries at once, or merged into another one
 - New statistics page: week, month, quarter, year, all time or any range, for everything or for one project
 - Own pie chart, year map and time of day chart instead of the chart libraries, also per project. The app file is 50 kB smaller, and the charts work in dark mode.

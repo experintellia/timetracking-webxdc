@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
+  calendar,
   cleanLabel,
   goalProgress,
   inPeriod,
@@ -177,6 +178,48 @@ test("time of day adds up, also in nights when the clocks change", () => {
     expect(hours[22]).toBe(HOUR / 2);
     expect(hours[2]).toBe(twice);
     expect(hours[5]).toBe(HOUR / 4);
+  }
+});
+
+test("a calendar has a block for each day, by the clock", () => {
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 11, day, hour, minute).getTime();
+  const work = [
+    { id: "1", label: "late", start: at(21, 23, 30), end: at(22, 1) },
+    { id: "2", label: "early", start: at(22, 6, 15), end: at(22, 7) },
+    { id: "3", label: "next week", start: at(28, 6), end: at(28, 7) },
+  ];
+  const days = calendar(work, periodOf("week", at(24, 12)));
+  expect(days).toHaveLength(7);
+  expect(
+    days.map((d) => d.map((b) => [b.label, b.top, b.minutes])).slice(0, 2),
+  ).toEqual([
+    [["late", 1410, 30]],
+    [
+      ["late", 0, 60],
+      ["early", 375, 45],
+    ],
+  ]);
+  expect(days.slice(2).flat()).toEqual([]);
+});
+
+test("a calendar stays inside the day when the clocks change", () => {
+  // both changes of 2026 in Europe; elsewhere these are normal days
+  for (const [month, day] of [
+    [2, 29],
+    [9, 25],
+  ] as const) {
+    const { from, to } = periodOf("day", new Date(2026, month, day).getTime());
+    const [blocks] = calendar([{ id: "1", label: "x", start: from, end: to }], {
+      from,
+      to,
+    });
+    expect(blocks![0]!.top + blocks![0]!.minutes).toBeLessThanOrEqual(1440);
+    const [evening] = calendar(
+      [{ id: "1", label: "x", start: to - 3_600_000, end: to }],
+      { from, to },
+    );
+    expect(evening![0]).toMatchObject({ top: 23 * 60, minutes: 60 });
   }
 });
 

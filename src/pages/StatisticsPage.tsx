@@ -3,9 +3,10 @@ import {
   ChevronRightIcon,
   ChartPieIcon,
 } from "@heroicons/react/24/outline";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Bars } from "../components/stats/Bars";
+import { Calendar } from "../components/stats/Calendar";
 import { Goal } from "../components/stats/Goal";
 import { Heatmap } from "../components/stats/Heatmap";
 import { Pie } from "../components/stats/Pie";
@@ -108,13 +109,31 @@ export function StatisticsPage() {
     setSelectedSlice(null);
   }, [project, from, to]);
   const [renaming, setRenaming] = useState(false);
+  // opening something starts at its top, not where the button was
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    top.current?.scrollIntoView();
+  }, [choice, project]);
   const slice = selectedSlice === null ? undefined : pie[selectedSlice];
 
   const canStep = choice !== "all" && choice !== "custom";
   const selected = selectedBar === null ? undefined : bars[selectedBar];
 
+  const entryCount = `${numbers.entries} ${numbers.entries === 1 ? "entry" : "entries"}`;
+  const calendar = (
+    <Calendar
+      key={from}
+      work={work}
+      period={period}
+      project={project}
+      slices={pie}
+      canEdit={isMe}
+      onOpenDay={(time) => change({ show: "day", at: String(time) }, false)}
+    />
+  );
+
   return (
-    <div className="flex flex-col pb-4">
+    <div ref={top} className="flex flex-col pb-4">
       <div className="flex items-center gap-2 p-2">
         <select
           aria-label="period"
@@ -229,7 +248,9 @@ export function StatisticsPage() {
         <div className="text-sm opacity-70">
           {numbers.days === 0
             ? "No work in this period"
-            : `on ${numbers.days} ${numbers.days === 1 ? "day" : "days"}, ${formatDuration(numbers.ms / numbers.days)} per day, ${numbers.entries} ${numbers.entries === 1 ? "entry" : "entries"}`}
+            : choice === "day"
+              ? entryCount
+              : `on ${numbers.days} ${numbers.days === 1 ? "day" : "days"}, ${formatDuration(numbers.ms / numbers.days)} per day, ${entryCount}`}
         </div>
       </div>
 
@@ -251,33 +272,44 @@ export function StatisticsPage() {
         </div>
       ) : (
         <>
-          <Bars
-            bars={bars}
-            times={times}
-            unit={unit}
-            selected={selectedBar}
-            onSelect={setSelectedBar}
-          />
-          <p className="flex min-h-8 items-center px-3 text-sm" role="status">
-            {selected && (
-              <>
-                <span className="grow">
-                  {describePeriod(selected, unit)}:{" "}
-                  {formatDuration(times[selectedBar!])}
-                </span>
-                {unit !== "day" && unit !== "quarter" && (
-                  <button
-                    className="underline"
-                    onClick={() =>
-                      change({ show: unit, at: String(selected.from) }, false)
-                    }
-                  >
-                    Open this {unit}
-                  </button>
+          {choice !== "day" && (
+            <>
+              <Bars
+                bars={bars}
+                times={times}
+                unit={unit}
+                selected={selectedBar}
+                onSelect={setSelectedBar}
+              />
+              <p
+                className="flex min-h-8 items-center px-3 text-sm"
+                role="status"
+              >
+                {selected && (
+                  <>
+                    <span className="grow">
+                      {describePeriod(selected, unit)}:{" "}
+                      {formatDuration(times[selectedBar!])}
+                    </span>
+                    {unit !== "quarter" && (
+                      <button
+                        className="underline"
+                        onClick={() =>
+                          change(
+                            { show: unit, at: String(selected.from) },
+                            false,
+                          )
+                        }
+                      >
+                        Open this {unit}
+                      </button>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </p>
+              </p>
+            </>
+          )}
+          {choice === "day" && calendar}
           {pie.length > 1 && (
             <>
               <Pie
@@ -299,7 +331,8 @@ export function StatisticsPage() {
             project={project}
             onOpen={(path) => change({ project: path }, false)}
           />
-          <TimeOfDay work={work} days={numbers.days} />
+          {choice === "week" && calendar}
+          {choice !== "day" && <TimeOfDay work={work} days={numbers.days} />}
           <div className="flex items-center gap-2 px-3 py-2 text-sm">
             <span className="grow">
               Send this time{project && " for this project"} as
