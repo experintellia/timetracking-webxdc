@@ -59,6 +59,10 @@ interface Store {
   labels: ({ label: string } & LabelData)[];
   /** months that have events */
   monthsWithEntries: { month: number; year: number }[];
+  /** the user of this device names tasks when they are done */
+  nameAfterwards: boolean;
+  /** since when their time has no name yet, see `Tracker.unnamedSince` */
+  unnamedSince?: number;
 
   setPerson(id: string): void;
   /** returns an array of how much time was spend on what labels since the specified timestamp */
@@ -79,6 +83,7 @@ export const useStore = create<Store>((set, get) => ({
   issues: [],
   labels: [],
   monthsWithEntries: [],
+  nameAfterwards: false,
   setPerson(person) {
     set({ person });
     refresh();
@@ -175,6 +180,8 @@ function refresh() {
     people,
     person: shown.id,
     isMe: shown === me,
+    nameAfterwards: tracker.setting("afterwards") === true,
+    unnamedSince: tracker.unnamedSince(Date.now()),
     ...viewOf(tracker, shown.id, Date.now()),
   });
 }
@@ -228,6 +235,19 @@ export function editEntry(
 
 export function endEntry(id: string, end = Date.now(), is_break = false) {
   send(theConnection().tracker.stop(id, end, Date.now(), is_break));
+}
+
+export function setNameAfterwards(on: boolean) {
+  send(theConnection().tracker.changeSetting("afterwards", on, Date.now()));
+}
+
+export function startDay(time = Date.now()) {
+  send(theConnection().tracker.startDay(time, Date.now()));
+}
+
+/** Names the time from `start` until now. */
+export function nameTime(label: string, start: number, isBreak = false) {
+  send(theConnection().tracker.nameTime(label, start, Date.now(), isBreak));
 }
 
 export function markEntryAsDeleted(id: string) {

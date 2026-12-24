@@ -4,11 +4,13 @@ import {
   getAccountLinks,
   linkAccount,
   setDocumentTitle,
+  setNameAfterwards,
   useStore,
 } from "../../store";
 
 export function OptionsPage() {
   const navigate = useNavigate();
+  const nameAfterwards = useStore((state) => state.nameAfterwards);
 
   const [hide_track_page_stats, internal_set_hide_track_page_stats] = useState(
     localStorage.getItem("hide_track_page_stats") === "true",
@@ -35,6 +37,21 @@ export function OptionsPage() {
               onChange={() => setHideTrackPageStats(!hide_track_page_stats)}
             />
           </label>
+          <label className="label cursor-pointer">
+            <span className="label-text pr-3">
+              Name tasks afterwards
+              <br />
+              <span className="text-sm opacity-70">
+                Instead of starting a timer, you say what you did when you are
+                done. This applies to you on all your devices.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={nameAfterwards}
+              onChange={() => setNameAfterwards(!nameAfterwards)}
+            />
+          </label>
           <DocumentTitleOption />
           <LinkedAccounts />
         </div>
@@ -54,7 +71,7 @@ function DocumentTitleOption() {
     <label className="label cursor-pointer">
       <span className="label-text">Document Title</span>
       <input
-        className="flex-grow mx-3"
+        className="mx-3 min-w-0 flex-grow"
         type="text"
         value={title}
         onChange={(ev) => setTitle(ev.target.value)}

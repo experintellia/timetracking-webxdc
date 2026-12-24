@@ -1,7 +1,7 @@
 import { SyncCore } from "./core";
 import type { Fields, Message } from "./format";
 import { readOldUpdate } from "./old-format";
-import { overlaps, type Overlap, type Span } from "./time";
+import { overlaps, workDayOf, type Overlap, type Span } from "./time";
 
 export type Entry = {
   id: string;
@@ -264,6 +264,70 @@ export class Tracker {
       added: fresh.length,
       skipped: entries.length - fresh.length,
     };
+  }
+
+  // ---- naming tasks afterwards -----------------------------------------------------
+
+  /** Settings of this user, the same on all their devices. */
+  setting(name: string): Fields[string] | undefined {
+    return this.core.get("p:" + this.user)["set:" + name];
+  }
+
+  changeSetting(name: string, value: Fields[string], now: number): Message[] {
+    return this.core.edit(
+      [{ key: "p:" + this.user, fields: { ["set:" + name]: value } }],
+      now,
+    );
+  }
+
+  /**
+   * Since when this user's time has no name yet: the last end or the start of
+   * the day, whichever is later. Missing when the day has not begun, or while a
+   * timer runs. It never reaches back into another working day.
+   */
+  unnamedSince(now: number): number | undefined {
+    if (this.running(this.user, now)) return;
+    const times = [
+      ...this.entriesOf(this.user).map((e) => e.end),
+      ...[...this.accountsOf(this.user)].map(
+        (a) => this.core.get("p:" + a).day,
+      ),
+    ].filter(
+      (t): t is number =>
+        typeof t === "number" && t >= workDayOf(now) && t <= now,
+    );
+    return times.length ? Math.max(...times) : undefined;
+  }
+
+  /** The day begins at `time`. Later on the same day, it skips the time before. */
+  startDay(time: number, now: number): Message[] {
+    return this.core.edit(
+      [{ key: "p:" + this.user, fields: { day: time } }],
+      now,
+    );
+  }
+
+  /**
+   * Names the time from `start` until now. Two stars in front mean a break, as
+   * in gtimelog.
+   */
+  nameTime(
+    text: string,
+    start: number,
+    now: number,
+    isBreak = false,
+  ): Message[] {
+    if (start >= now) throw new Error("There is no time to name yet.");
+    const label = text.replace(/^\*\*/, "").trim();
+    return this.add(
+      {
+        label: label || (text ? "Break" : ""),
+        start,
+        end: now,
+        isBreak: isBreak || text.startsWith("**"),
+      },
+      now,
+    );
   }
 
   // ---- several accounts of one person ----------------------------------------------

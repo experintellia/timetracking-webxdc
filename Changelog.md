@@ -8,6 +8,7 @@
 - The Entries tab shows how many entries need a look: never stopped, overlapping, longer than 12 hours, in the future, or ending before they start
 - Time shared by overlapping entries counts only once
 - Deleted entries can be restored
+- Option to name tasks afterwards, as in gtimelog. It belongs to a person and is off at first.
 - Export as a spreadsheet (.ods) whose totals follow when you edit it
 - The import tells you how many entries were added
 - fix: exporting a single month gave running or month-crossing entries a wrong start or end

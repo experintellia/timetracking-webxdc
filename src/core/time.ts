@@ -75,6 +75,16 @@ export function clockTime(day: string, hours: number, minutes: number): number {
   return new Date(y, m - 1, d, hours, minutes).getTime();
 }
 
+/** Working past midnight still belongs to the evening before. */
+const NEW_DAY_AT = 4;
+
+/** When the working day that contains `time` began, as far as the clock is concerned. */
+export function workDayOf(time: number): number {
+  const d = new Date(time);
+  if (d.getHours() < NEW_DAY_AT) d.setDate(d.getDate() - 1);
+  return d.setHours(NEW_DAY_AT, 0, 0, 0);
+}
+
 /** Cuts pieces at midnight and adds them up per day. */
 export function perDay(pieces: Piece[]): Map<string, number> {
   const days = new Map<string, number>();
