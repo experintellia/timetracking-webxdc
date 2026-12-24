@@ -33,7 +33,8 @@ import {
   timeIn,
   type Period,
 } from "../core";
-import { useStore } from "../store";
+import { export_table } from "../imex";
+import { getSpans, useStore } from "../store";
 import { formatDuration } from "../util";
 
 /** What is shown is kept in the address, so that the back button works. */
@@ -278,6 +279,22 @@ export function StatisticsPage() {
             onOpen={(path) => change({ project: path }, false)}
           />
           <TimeOfDay work={work} days={numbers.days} />
+          <div className="flex items-center gap-2 px-3 py-2 text-sm">
+            <span className="grow">
+              Send this time{project && " for this project"} as
+            </span>
+            {(["ods", "csv"] as const).map((format) => (
+              <button
+                key={format}
+                className="btn btn-sm"
+                onClick={() =>
+                  export_table(format, getSpans(from, to), project)
+                }
+              >
+                {format === "ods" ? "Spreadsheet" : "CSV"}
+              </button>
+            ))}
+          </div>
         </>
       )}
       <Heatmap

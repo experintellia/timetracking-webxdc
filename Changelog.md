@@ -16,6 +16,8 @@
 - Monthly goals, in total and per project
 - Option to name tasks afterwards, as in gtimelog. It belongs to a person and is off at first.
 - Export as a spreadsheet (.ods) whose totals follow when you edit it
+- Export as CSV
+- Export of one project or one period from the statistics page
 - The import tells you how many entries were added
 - fix: exporting a single month gave running or month-crossing entries a wrong start or end
 - fix: wrong or missing weeks around New Year in the statistics

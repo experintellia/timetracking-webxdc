@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "vitest";
-import { writeOds, type Row } from "../ods";
+import { writeCsv } from "../csv";
+import { writeOds } from "../ods";
+import type { Row } from "../rows";
 import { clockTime } from "../time";
 import { HOUR, T0 } from "./helpers";
 
@@ -92,3 +94,36 @@ test.each([
     expect(text).toContain("The clocks changed");
   },
 );
+
+test("CSV has the same rows, and text cannot break or run anything", () => {
+  process.env.TZ = "Europe/Berlin";
+  const csv = writeCsv([
+    entry("outer", 0, 4),
+    entry('a, "b"\nc', 1, 2.5),
+    entry("=1+1", 5, 30),
+    entry("lunch", 30, 31, true),
+  ]);
+  expect(csv.split("\r\n")).toEqual([
+    "\uFEFFTask,Start,End,Time,Break,Note",
+    "outer,2026-12-24 10:00:00,2026-12-24 11:00:00,1:00:00,,Overlap! Entered as 10:00 to 14:00",
+    '"a, ""b""\nc",2026-12-24 11:00:00,2026-12-24 12:30:00,1:30:00,,',
+    "outer,2026-12-24 12:30:00,2026-12-24 14:00:00,1:30:00,,Overlap! Entered as 10:00 to 14:00",
+    "'=1+1,2026-12-24 15:00:00,2026-12-25 16:00:00,25:00:00,,",
+    "lunch,2026-12-25 16:00:00,2026-12-25 17:00:00,1:00:00,yes,",
+    "",
+  ]);
+});
+
+test("the export of one project leaves out time that counts for another", () => {
+  const rows = [
+    entry("website: build", 0, 3),
+    entry("mail", 1, 2),
+    entry("website", 3, 4),
+    entry("website: pause", 4, 5, true),
+  ];
+  const text = new TextDecoder().decode(writeOds(rows, "website"));
+  expect(text).not.toContain("mail");
+  expect(text).not.toContain("pause");
+  expect(writeCsv(rows, "website").match(/\r\n/g)).toHaveLength(1 + 3);
+  expect(text).toMatch(/Total, each entry once.*?time-value="PT03H00M/);
+});

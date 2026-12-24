@@ -5,7 +5,7 @@ import { getSpans, importEntries, useStore } from "../../store";
 import { getEntriesTouchingTimeframe } from "../../entryMaths";
 import {
   export_own_format,
-  export_spreadsheet,
+  export_table,
   export_to_simons_bot_format,
   import_from_simons_bot_format,
 } from "../../imex";
@@ -109,10 +109,8 @@ export function BackupPage() {
     }
   };
 
-  const exportSpreadsheet = () => {
-    const [start, end] = getRange();
-    export_spreadsheet(getSpans(start, end));
-  };
+  const exportTable = (format: "ods" | "csv") =>
+    export_table(format, getSpans(...getRange()));
 
   return (
     <div className="flex h-full flex-col">
@@ -196,10 +194,17 @@ export function BackupPage() {
           </button>
           <button
             className="basic-btn"
-            onClick={exportSpreadsheet}
+            onClick={() => exportTable("ods")}
             disabled={exportDisabled}
           >
             Export Spreadsheet (.ods)
+          </button>
+          <button
+            className="basic-btn"
+            onClick={() => exportTable("csv")}
+            disabled={exportDisabled}
+          >
+            Export CSV
           </button>
           {devModeActive && (
             <button

@@ -1,14 +1,7 @@
 // Writes an OpenDocument spreadsheet: an uncompressed zip with three small files.
+import { clock, countedRows, type Row } from "./rows";
 import { isIn, levels } from "./stats";
-import { countOnce, dayOf } from "./time";
-
-export type Row = {
-  id: string;
-  label: string;
-  start: number;
-  end: number;
-  isBreak: boolean;
-};
+import { dayOf, pad } from "./time";
 
 const encoder = new TextEncoder();
 
@@ -82,17 +75,12 @@ function zip(files: [name: string, text: string][]): Uint8Array {
   return out;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const escape = (s: string) =>
   s
     // not allowed in XML, not even escaped
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
     .replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const clock = (time: number) => {
-  const d = new Date(time);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
 const text = (s: string, style = "") =>
   `<table:table-cell${style && ` table:style-name="${style}"`} office:value-type="string"><text:p>${escape(s)}</text:p></table:table-cell>`;
 /** "05.250" */
@@ -104,9 +92,6 @@ const duration = (formula: string, ms: number, style = "du") => {
   const value = `PT${pad(Math.floor(minutes / 60))}H${pad(minutes % 60)}M${seconds(ms % 60_000)}S`;
   return `<table:table-cell table:style-name="${style}" table:formula="${escape(formula)}" office:value-type="time" office:time-value="${value}"/>`;
 };
-/** Minutes that the clocks were changed by between two times, negative in spring. */
-const clockChange = (start: number, end: number) =>
-  new Date(end).getTimezoneOffset() - new Date(start).getTimezoneOffset();
 const row = (...cells: string[]) =>
   `<table:table-row>${cells.join("")}</table:table-row>`;
 const part = (name: string) => `<number:${name} number:style="long"/>`;
@@ -120,44 +105,15 @@ const namespaces = (list: [string, string][]) =>
     .join(" ");
 
 /**
- * One sheet with the entries of one person and one with the totals per project,
+ * One sheet with the entries of one person, or of one of their projects, and one with the totals per project,
  * which follow when rows are edited or removed.
  *
  * Shared time counts once, as in the app. For that, the rows show what is left
  * of an overlapped entry, and a note shows its real times. An entry with another
  * one inside it gets two rows.
  */
-export function writeOds(entries: Row[]): Uint8Array {
-  const byId = new Map(entries.map((e) => [e.id, e]));
-  const pieces = countOnce(entries);
-  const counted = new Set(pieces.map((p) => p.id));
-  const rows = [
-    ...pieces,
-    // completely covered by others: still listed, with no time
-    ...entries
-      .filter((e) => !counted.has(e.id))
-      .map((e) => ({ id: e.id, start: e.start, end: e.start })),
-  ]
-    .sort((a, b) => a.start - b.start)
-    .map((p) => {
-      const e = byId.get(p.id)!;
-      const changed = p.start !== e.start || p.end !== e.end;
-      const day = dayOf(e.end) === dayOf(e.start) ? "" : dayOf(e.end) + " ";
-      return {
-        ...p,
-        label: e.label,
-        isBreak: e.isBreak,
-        // a spreadsheet only knows the time on the clock
-        shift: clockChange(p.start, p.end),
-        note: [
-          changed &&
-            `Overlap! Entered as ${clock(e.start)} to ${day}${clock(e.end)}`,
-          clockChange(p.start, p.end) && "The clocks changed",
-        ]
-          .filter(Boolean)
-          .join(". "),
-      };
-    });
+export function writeOds(entries: Row[], project = ""): Uint8Array {
+  const rows = countedRows(entries, project);
 
   const work = rows.filter((r) => !r.isBreak);
   const sum = (list: typeof rows) =>

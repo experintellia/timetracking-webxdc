@@ -1,5 +1,5 @@
 import { DateTime, Duration, WeekdayNumbers } from "luxon";
-import { writeOds } from "./core";
+import { writeCsv, writeOds } from "./core";
 import type { ImportedEntry, TaskEntry } from "./store";
 
 type SimonsBotFormatEntry = {
@@ -237,11 +237,20 @@ export function export_own_format(content: TaskEntryVersion1[]) {
   });
 }
 
-export function export_spreadsheet(rows: Parameters<typeof writeOds>[0]) {
+/** Sends the time of one person, or of one of their projects, to a chat. */
+export function export_table(
+  format: "ods" | "csv",
+  rows: Parameters<typeof writeOds>[0],
+  project = "",
+) {
+  // characters that some systems do not allow in file names
+  const name = project.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").slice(0, 60);
   window.webxdc.sendToChat({
     file: {
-      name: `timetracking_${DateTime.now().toFormat("yyyy-MM-dd")}.ods`,
-      blob: new Blob([writeOds(rows) as BlobPart]),
+      name: `timetracking_${name && name + "_"}${DateTime.now().toFormat("yyyy-MM-dd")}.${format}`,
+      ...(format === "ods"
+        ? { blob: new Blob([writeOds(rows, project) as BlobPart]) }
+        : { plainText: writeCsv(rows, project) }),
     },
   });
 }

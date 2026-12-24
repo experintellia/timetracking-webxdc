@@ -12,4 +12,5 @@ export {
   type NewEntry,
   type Person,
 } from "./tracker";
+export { writeCsv } from "./csv";
 export { writeOds } from "./ods";
