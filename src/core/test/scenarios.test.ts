@@ -143,7 +143,10 @@ describe("one device", () => {
   });
 
   test("a task needs a name", () => {
-    expect(() => device("a").start("", T0)).toThrow();
+    const a = device("a");
+    expect(() => a.start("", T0)).toThrow();
+    const id = idOf(a.start("task", T0));
+    expect(() => a.change(id, { label: "" }, T0)).toThrow();
   });
 });
 
@@ -340,6 +343,16 @@ describe("clocks", () => {
     expect(a.issues("me", T0 + 13 * HOUR)).toEqual([
       { kind: "very-long", id: idOf(long) },
     ]);
+  });
+
+  test("a timer that another device started ahead of this clock never ends before its start", () => {
+    const a = device("a");
+    const b = device("b");
+    const start = a.start("task", T0 + 2 * MINUTE);
+    deliver(b, start, T0);
+    b.stop(idOf(start), T0, T0);
+    expect(b.entry(idOf(start))?.end).toBe(T0 + 2 * MINUTE);
+    expect(b.issues("me", T0)).toEqual([]);
   });
 
   test("odd times are reported and do not count", () => {

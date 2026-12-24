@@ -200,7 +200,9 @@ export class Tracker {
     );
   }
 
+  /** Never ends before the start, which can lie ahead when clocks differ. */
   stop(id: string, end: number, now: number, isBreak = false): Message[] {
+    end = Math.max(end, this.entry(id)?.start ?? end);
     return this.edit(id, { end, ...(isBreak && { isBreak }) }, now);
   }
 
@@ -225,6 +227,7 @@ export class Tracker {
     },
     now: number,
   ): Message[] {
+    if (fields.label === "") throw new Error("a task needs a name");
     return this.edit(id, fields, now);
   }
 

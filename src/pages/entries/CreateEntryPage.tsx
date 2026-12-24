@@ -50,7 +50,7 @@ export function CreateEntryPage() {
 
   const onSubmit: SubmitHandler<FormValues> = (newValues) => {
     try {
-      if (!newValues.label) {
+      if (!newValues.label.trim()) {
         throw new Error("Label missing");
       }
       if (!newValues.start) {
@@ -93,10 +93,7 @@ export function CreateEntryPage() {
         navigate(-1);
       }
     } catch (error: any) {
-      if (error) {
-        setSubmitError(error.message);
-      }
-      throw error;
+      setSubmitError(error.message);
     }
   };
 
@@ -107,7 +104,7 @@ export function CreateEntryPage() {
   // null while there is nothing to suggest
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
   const registerLabel = register("label", {
-    required: true,
+    validate: (label) => !!label.trim(),
     onChange: (ev) => setTypedLabel(ev.target.value),
   });
 
@@ -167,7 +164,7 @@ export function CreateEntryPage() {
             {...register("end", { required: true })}
             className="input input-bordered max-w-xs"
           />
-          <button className="btn" onClick={takeOverFromStart}>
+          <button type="button" className="btn" onClick={takeOverFromStart}>
             Take over from start
           </button>
         </label>

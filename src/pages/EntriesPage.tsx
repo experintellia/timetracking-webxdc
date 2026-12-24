@@ -315,7 +315,7 @@ export function EntriesPage() {
                         )}
                       onFix={setFixing}
                       onEdit={(id: TaskEntry["id"]) =>
-                        navigate(`/entries/${id}`)
+                        navigate(`/entries/${encodeURIComponent(id)}`)
                       }
                     />
                   )}
@@ -330,7 +330,9 @@ export function EntriesPage() {
           entry={entryToFix}
           issues={issuesOf.get(entryToFix.id)!}
           labelOf={labelOf}
-          onEdit={() => navigate(`/entries/${entryToFix.id}`)}
+          onEdit={() =>
+            navigate(`/entries/${encodeURIComponent(entryToFix.id)}`)
+          }
           onClose={() => setFixing(null)}
         />
       )}
