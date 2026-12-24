@@ -7,6 +7,8 @@
 - Advanced option to link several accounts of one person
 - The Entries tab shows how many entries need a look: never stopped, overlapping, longer than 12 hours, in the future, or ending before they start
 - Time shared by overlapping entries counts only once
+- Problems can be fixed with one tap, for example by splitting an entry around another one, and a long entry can be confirmed as correct
+- fix: unreadable dialogs in dark mode
 - Deleted entries can be restored
 - Option to name tasks afterwards, as in gtimelog. It belongs to a person and is off at first.
 - Export as a spreadsheet (.ods) whose totals follow when you edit it

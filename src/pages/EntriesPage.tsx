@@ -6,6 +6,7 @@ import {
   TrashIcon,
   ArrowUturnLeftIcon,
   ExclamationTriangleIcon,
+  WrenchIcon,
   EyeIcon,
   EyeSlashIcon,
   PlusIcon,
@@ -34,7 +35,8 @@ import {
   restoreEntry,
   endEntry,
 } from "../store";
-import { describeIssues } from "../issues";
+import { describeIssue, issuesByEntry, labelLookup } from "../issues";
+import { FixDialog } from "../components/FixDialog";
 import { useNavigate } from "react-router-dom";
 
 enum EntryType {
@@ -50,10 +52,13 @@ export function EntriesPage() {
   const isMe = useStore((store) => store.isMe);
   const running = useStore((store) => store.running);
   const issues = useStore((store) => store.issues);
-  const notes = useMemo(
-    () => describeIssues(issues, raw_entries),
-    [issues, raw_entries],
-  );
+  const issuesOf = useMemo(() => issuesByEntry(issues), [issues]);
+  const labelOf = useMemo(() => labelLookup(raw_entries), [raw_entries]);
+  const [fixing, setFixing] = useState<TaskEntry["id"] | null>(null);
+  const entryToFix =
+    fixing !== null && issuesOf.has(fixing)
+      ? raw_entries.find((e) => e.id === fixing)
+      : undefined;
   const [onlyIssues, setOnlyIssues] = useState(false);
   // when the last one is fixed, show everything again
   const filterIssues = onlyIssues && issues.length > 0;
@@ -82,7 +87,7 @@ export function EntriesPage() {
       if ((!showDeleted && deleted) || (!showBreaks && is_break)) {
         continue;
       }
-      if (filterIssues && !notes.has(entry.id)) {
+      if (filterIssues && !issuesOf.has(entry.id)) {
         continue;
       }
 
@@ -101,7 +106,7 @@ export function EntriesPage() {
     }
 
     return { entries, stickyIndexes };
-  }, [raw_entries, showDeleted, showBreaks, filterIssues, notes]);
+  }, [raw_entries, showDeleted, showBreaks, filterIssues, issuesOf]);
 
   const parentRef = useRef<HTMLDivElement | null>(null);
   const activeStickyIndexRef = useRef<number>(0);
@@ -303,7 +308,12 @@ export function EntriesPage() {
                       entry={entry}
                       canEdit={isMe}
                       isRunning={entry.id === running?.id}
-                      notes={notes.get(entry.id)}
+                      notes={issuesOf
+                        .get(entry.id)
+                        ?.map((issue) =>
+                          describeIssue(issue, entry.id, labelOf),
+                        )}
+                      onFix={setFixing}
                       onEdit={(id: TaskEntry["id"]) =>
                         navigate(`/entries/${id}`)
                       }
@@ -315,6 +325,15 @@ export function EntriesPage() {
           </div>
         )}
       </div>
+      {entryToFix && (
+        <FixDialog
+          entry={entryToFix}
+          issues={issuesOf.get(entryToFix.id)!}
+          labelOf={labelOf}
+          onEdit={() => navigate(`/entries/${entryToFix.id}`)}
+          onClose={() => setFixing(null)}
+        />
+      )}
     </div>
   );
 }
@@ -334,6 +353,7 @@ function Entry({
   isRunning,
   notes,
   onEdit,
+  onFix,
 }: {
   entry: TaskEntry;
   canEdit: boolean;
@@ -341,6 +361,7 @@ function Entry({
   /** what is wrong with it */
   notes?: string[];
   onEdit: (id: TaskEntry["id"]) => void;
+  onFix: (id: TaskEntry["id"]) => void;
 }) {
   const [showDeleteConfirmation, setShowDeleteConfirm] = useState(false);
 
@@ -395,7 +416,16 @@ function Entry({
             {note}
           </div>
         ))}
-        <div className={canEdit ? "flex" : "hidden"}>
+        <div className={canEdit ? "flex flex-wrap" : "hidden"}>
+          {notes && (
+            <button
+              className="entries-page-entry-btn m-0.5"
+              aria-label="fix entry"
+              onClick={() => onFix(entry.id)}
+            >
+              <WrenchIcon className="mr-0.5 w-5" /> Fix
+            </button>
+          )}
           {isRunning && (
             <button
               className="entries-page-entry-btn m-0.5"
@@ -477,15 +507,15 @@ function Entry({
                 leaveFrom="opacity-100 scale-100"
                 leaveTo="opacity-0 scale-95"
               >
-                <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 text-left align-middle shadow-xl transition-all">
+                <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 text-left dark:bg-stone-800 align-middle shadow-xl transition-all">
                   <Dialog.Title
                     as="h3"
-                    className="text-lg font-medium leading-6 text-gray-900"
+                    className="text-lg font-medium leading-6"
                   >
                     Confirm Entry Deletion
                   </Dialog.Title>
                   <div className="mt-2">
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm opacity-80">
                       You are about to delete the following entry:
                       <div className="inline-block rounded border border-solid border-stone-400 px-2 py-1">
                         <div>Label: {entry.label}</div>

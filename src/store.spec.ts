@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { describeIssues } from "./issues";
+import { describeIssue, issuesByEntry, labelLookup } from "./issues";
 import { deliver, device, HOUR, idOf, MINUTE, T0 } from "./core/test/helpers";
 
 // the store reads this when it is loaded
@@ -61,7 +61,11 @@ test("both sides of an overlap are explained", () => {
     ),
   );
   const { issues, entries } = viewOf(t, "me", T0 + 3 * HOUR);
-  const notes = describeIssues(issues, entries);
-  expect(notes.get(a)).toEqual(['Overlaps with "two" (15 min, counted once)']);
-  expect(notes.get(b)).toEqual(['Overlaps with "one" (15 min, counted once)']);
+  const byEntry = issuesByEntry(issues);
+  const note = (id: string) =>
+    byEntry
+      .get(id)
+      ?.map((issue) => describeIssue(issue, id, labelLookup(entries)));
+  expect(note(a)).toEqual(['Overlaps with "two" (15 min, counted once)']);
+  expect(note(b)).toEqual(['Overlaps with "one" (15 min, counted once)']);
 });

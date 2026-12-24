@@ -1,41 +1,65 @@
-import type { Issue } from "./core";
+import type { Fix, Issue } from "./core";
 import type { TaskEntry } from "./store";
+import { formatDuration } from "./util";
 
-const minutes = (ms: number) => {
-  const m = Math.max(1, Math.round(ms / 60_000));
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
-};
-
-/** What to tell the user about each entry that needs a look, by entry ID. */
-export function describeIssues(
-  issues: Issue[],
-  entries: TaskEntry[],
-): Map<string, string[]> {
-  const labels = new Map(entries.map((e) => [e.id, e.label]));
-  const notes = new Map<string, string[]>();
-  const add = (id: string, note: string) =>
-    notes.set(id, [...(notes.get(id) ?? []), note]);
-
-  for (const issue of issues) {
-    switch (issue.kind) {
-      case "never-stopped":
-        add(issue.id, "Never stopped, so it is not counted. Set its end.");
-        break;
-      case "ends-before-start":
-        add(issue.id, "Ends before it starts, so it is not counted.");
-        break;
-      case "in-the-future":
-        add(issue.id, "Lies in the future.");
-        break;
-      case "very-long":
-        add(issue.id, "Longer than 12 hours. Did you forget to stop it?");
-        break;
-      case "overlap": {
-        const shared = `${minutes(issue.ms)}, counted once`;
-        add(issue.a, `Overlaps with "${labels.get(issue.b)}" (${shared})`);
-        add(issue.b, `Overlaps with "${labels.get(issue.a)}" (${shared})`);
-      }
+/** What to tell the user about an issue. `id` is the entry that it is shown on. */
+export function describeIssue(
+  issue: Issue,
+  id: string,
+  labelOf: (id: string) => string | undefined,
+): string {
+  switch (issue.kind) {
+    case "never-stopped":
+      return "Never stopped, so it is not counted. Set its end.";
+    case "ends-before-start":
+      return "Ends before it starts, so it is not counted.";
+    case "in-the-future":
+      return "Lies in the future.";
+    case "very-long":
+      return "Longer than 12 hours. Did you forget to stop it?";
+    case "overlap": {
+      const other = labelOf(issue.a === id ? issue.b : issue.a);
+      const shared = formatDuration(Math.max(60_000, issue.ms));
+      return `Overlaps with "${other}" (${shared}, counted once)`;
     }
   }
-  return notes;
 }
+
+/** The issues of each entry, by entry ID. An overlap belongs to both entries. */
+export function issuesByEntry(issues: Issue[]): Map<string, Issue[]> {
+  const out = new Map<string, Issue[]>();
+  for (const issue of issues)
+    for (const id of issue.kind === "overlap"
+      ? [issue.a, issue.b]
+      : [issue.id]) {
+      const list = out.get(id);
+      if (list) list.push(issue);
+      else out.set(id, [issue]);
+    }
+  return out;
+}
+
+const time = (ms: number) =>
+  new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/** The text of the button that applies a fix. */
+export function describeFix(fix: Fix): string {
+  const { label } = fix.entry;
+  switch (fix.kind) {
+    case "end-at-next":
+      return `End "${label}" at ${time(fix.next.start)}, when "${fix.next.label}" starts`;
+    case "start-after":
+      return `Start "${label}" at ${time(fix.previous.end)}, when "${fix.previous.label}" ends`;
+    case "split":
+      return `Split "${label}" around "${fix.inner.label}"`;
+    case "swap":
+      return "Swap start and end";
+    case "accept":
+      return `It really took ${formatDuration(fix.entry.end - fix.entry.start)}`;
+  }
+}
+
+export const labelLookup = (entries: TaskEntry[]) => {
+  const labels = new Map(entries.map((e) => [e.id, e.label]));
+  return (id: string) => labels.get(id);
+};
