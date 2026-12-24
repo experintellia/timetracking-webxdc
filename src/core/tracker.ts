@@ -2,6 +2,7 @@ import { SyncCore } from "./core";
 import type { Fix } from "./fixes";
 import type { Fields, Message } from "./format";
 import { readOldUpdate } from "./old-format";
+import { isIn, renamed } from "./stats";
 import { overlaps, workDayOf, type Overlap, type Span } from "./time";
 
 export type Entry = {
@@ -234,6 +235,37 @@ export class Tracker {
   ): Message[] {
     if (fields.label === "") throw new Error("a task needs a name");
     return this.edit(id, fields, now);
+  }
+
+  /**
+   * Renames a project or task in all entries of this user, with everything in it.
+   * When the new name exists already, the two become one. Goals move along, but
+   * do not replace a goal that is there.
+   */
+  rename(from: string, to: string, now: number): Message[] {
+    if (!from || !to) throw new Error("a task needs a name");
+    if (from === to) return [];
+    const accounts = this.accountsOf(this.user);
+    const edits = this.entries()
+      // deleted ones too, so that they fit when they are restored
+      .filter((e) => e.owner !== undefined && accounts.has(e.owner))
+      .filter((e) => isIn(e.label, from))
+      .map((e) => ({
+        key: "e:" + e.id,
+        fields: { label: renamed(e.label, from, to) } as Fields,
+      }));
+
+    const goals = this.goals(this.user);
+    const moving = [...goals].filter(([p]) => p !== "" && isIn(p, from));
+    const moved: Fields = {};
+    for (const [project] of moving) moved["goal:" + project] = 0;
+    for (const [project, hours] of moving) {
+      const next = renamed(project, from, to);
+      if (!goals.has(next) || isIn(next, from)) moved["goal:" + next] = hours;
+    }
+    if (Object.keys(moved).length)
+      edits.push({ key: "p:" + this.user, fields: moved });
+    return this.core.edit(edits, now);
   }
 
   delete(id: string, now: number): Message[] {
