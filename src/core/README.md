@@ -19,6 +19,8 @@ RUNS=200 yarn vitest run --reporter=verbose src/core/test/network.test.ts
 | `time.ts`       | Shared time, days, weeks, clock changes                      |
 | `old-format.ts` | Backups and updates of the original app                      |
 | `ods.ts`        | Spreadsheet export                                           |
+| `csv.ts`        | CSV export                                                   |
+| `rows.ts`       | The rows of both exports                                     |
 | `connect.ts`    | Connects all of it to `window.webxdc`                        |
 
 The files in `test/fixtures` are made up. The code of the old app (0.10.5) wrote them,
