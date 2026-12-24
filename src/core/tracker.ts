@@ -3,7 +3,7 @@ import type { Fix } from "./fixes";
 import type { Fields, Message } from "./format";
 import { readOldUpdate } from "./old-format";
 import { isIn, renamed } from "./stats";
-import { overlaps, workDayOf, type Overlap, type Span } from "./time";
+import { last, overlaps, workDayOf, type Overlap, type Span } from "./time";
 
 export type Entry = {
   id: string;
@@ -129,10 +129,10 @@ export class Tracker {
    * open entry is one that was never stopped.
    */
   running(user: string, now: number): Entry | undefined {
-    const last = this.entriesOf(user)
-      .filter((e) => e.start <= now + CLOCK_TOLERANCE)
-      .at(-1);
-    return last?.end === undefined ? last : undefined;
+    const newest = last(
+      this.entriesOf(user).filter((e) => e.start <= now + CLOCK_TOLERANCE),
+    );
+    return newest?.end === undefined ? newest : undefined;
   }
 
   /** What counts: entries with an end, and the running timer up to now. */

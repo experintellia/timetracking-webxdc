@@ -18,5 +18,11 @@ export default defineConfig({
       outDir: "dist-zip",
     }) /* mockWebxdc() because it doesn't currently work with hash based routing */,
   ],
-  build: { chunkSizeWarningLimit: 600, cssMinify: false },
+  build: {
+    // Delta Chat runs on phones whose browser engine gets no updates anymore.
+    // This is only about syntax; "lib" in tsconfig.json is about functions.
+    target: ["chrome87", "safari14"],
+    chunkSizeWarningLimit: 600,
+    cssMinify: false,
+  },
 });

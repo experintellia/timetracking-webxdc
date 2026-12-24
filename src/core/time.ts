@@ -21,7 +21,7 @@ export function countOnce(entries: Span[]): Piece[] {
   let at = -Infinity;
   const runUntil = (time: number) => {
     let top;
-    while ((top = stack.at(-1)) && at < time) {
+    while ((top = last(stack)) && at < time) {
       const end = Math.min(top.end, time);
       if (end > at) pieces.push({ id: top.id, start: at, end });
       at = Math.max(at, end);
@@ -36,6 +36,10 @@ export function countOnce(entries: Span[]): Piece[] {
   runUntil(Infinity);
   return pieces;
 }
+
+/** Like `at(-1)`, which older phones do not have. */
+export const last = <T>(list: readonly T[]): T | undefined =>
+  list[list.length - 1];
 
 export type Overlap = { a: string; b: string; ms: number };
 
