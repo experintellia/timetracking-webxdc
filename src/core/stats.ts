@@ -21,6 +21,10 @@ export const cleanLabel = (typed: string) =>
 export const isIn = (label: string, project: string) =>
   project === "" || label === project || label.startsWith(project + SEPARATOR);
 
+/** The label after `from`, a project or task, got the name `to`. */
+export const renamed = (label: string, from: string, to: string) =>
+  isIn(label, from) ? to + label.slice(from.length) : label;
+
 export type ProjectTime = {
   /** full label, also for looking inside */
   path: string;

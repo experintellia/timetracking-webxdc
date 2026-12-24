@@ -33,6 +33,7 @@ import {
   timeIn,
   type Period,
 } from "../core";
+import { RenameDialog } from "../components/stats/RenameDialog";
 import { export_table } from "../imex";
 import { getSpans, useStore } from "../store";
 import { formatDuration } from "../util";
@@ -106,6 +107,7 @@ export function StatisticsPage() {
     setSelectedBar(null);
     setSelectedSlice(null);
   }, [project, from, to]);
+  const [renaming, setRenaming] = useState(false);
   const slice = selectedSlice === null ? undefined : pie[selectedSlice];
 
   const canStep = choice !== "all" && choice !== "custom";
@@ -178,29 +180,48 @@ export function StatisticsPage() {
       </div>
 
       {project && (
-        <nav aria-label="project" className="px-3 pb-1 text-sm">
-          <button
-            className="underline"
-            onClick={() => change({ project: null }, false)}
-          >
-            All
-          </button>
-          {levels(project).map((path) => (
-            <span key={path}>
-              {" › "}
-              {path === project ? (
-                <b>{path.split(": ").at(-1)}</b>
-              ) : (
-                <button
-                  className="underline"
-                  onClick={() => change({ project: path }, false)}
-                >
-                  {path.split(": ").at(-1)}
-                </button>
-              )}
-            </span>
-          ))}
+        <nav aria-label="project" className="flex px-3 pb-1 text-sm">
+          <div className="grow">
+            <button
+              className="underline"
+              onClick={() => change({ project: null }, false)}
+            >
+              All
+            </button>
+            {levels(project).map((path) => (
+              <span key={path}>
+                {" › "}
+                {path === project ? (
+                  <b>{path.split(": ").at(-1)}</b>
+                ) : (
+                  <button
+                    className="underline"
+                    onClick={() => change({ project: path }, false)}
+                  >
+                    {path.split(": ").at(-1)}
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+          {isMe && (
+            <button
+              className="shrink-0 self-start underline"
+              onClick={() => setRenaming(true)}
+            >
+              Rename
+            </button>
+          )}
         </nav>
+      )}
+      {renaming && (
+        <RenameDialog
+          project={project}
+          onClose={(to) => {
+            setRenaming(false);
+            if (to) change({ project: to });
+          }}
+        />
       )}
 
       <div className="px-3">

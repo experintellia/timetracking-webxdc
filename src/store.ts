@@ -236,6 +236,11 @@ export function setGoal(project: string, hours: number) {
   send(theConnection().tracker.setGoal(project, hours, Date.now()));
 }
 
+/** Renames a project or task in all entries, see `Tracker.rename`. */
+export function renameProject(from: string, to: string) {
+  send(theConnection().tracker.rename(from, cleanLabel(to), Date.now()));
+}
+
 export function startDay(time = Date.now()) {
   send(theConnection().tracker.startDay(time, Date.now()));
 }
