@@ -145,3 +145,13 @@ const webxdc: Partial<Webxdc<unknown>> = {
 };
 
 window.webxdc = webxdc as Webxdc<any>;
+
+// see sw.js
+if (import.meta.env.PROD)
+  navigator.serviceWorker
+    ?.register("sw.js")
+    // looks for a new version now, which the browser may put off otherwise
+    .then(async (registration) => {
+      if (navigator.onLine) await registration.update();
+    })
+    .catch((error) => console.warn("no check for a new version", error));

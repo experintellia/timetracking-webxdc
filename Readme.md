@@ -70,7 +70,7 @@ yarn dev:web
 yarn build:web
 ```
 
-The second one makes the folder `dist-web`, which any web server can serve, also in a subfolder. The server needs https, or a second tab does not notice the first one.
+The second one makes the folder `dist-web`, which any web server can serve, also in a subfolder. The server needs https, or the page does not open without internet and a second tab does not notice the first one.
 
 ### Making a new release
 
