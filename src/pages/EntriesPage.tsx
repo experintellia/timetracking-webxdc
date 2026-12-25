@@ -15,6 +15,7 @@ import {
 import { DateTime } from "luxon";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   Fragment,
@@ -146,6 +147,19 @@ export function EntriesPage() {
     ),
   });
 
+  // The height of an entry is only known once it is on the screen, so the end
+  // moves a bit after scrolling there.
+  const stayAtEnd = useRef(false);
+  const height = rowVirtualizer.getTotalSize();
+  useLayoutEffect(() => {
+    const list = parentRef.current;
+    if (list && stayAtEnd.current) list.scrollTop = list.scrollHeight;
+  }, [height]);
+
+  const leaveEnd = () => {
+    stayAtEnd.current = false;
+  };
+
   /** Shows the entries from this time on. Without a time, the newest ones. */
   const goTo = (time?: number) => {
     if (!entries.length) return;
@@ -155,6 +169,7 @@ export function EntriesPage() {
         : entries.findIndex(
             (e) => e.type === EntryType.TaskEntry && e.start >= time,
           );
+    stayAtEnd.current = index < 0;
     if (index < 0) rowVirtualizer.scrollToIndex(entries.length - 1);
     else rowVirtualizer.scrollToIndex(index, { align: "start" });
   };
@@ -297,6 +312,9 @@ export function EntriesPage() {
       <div
         ref={parentRef}
         onScroll={updateFirstTime}
+        onWheel={leaveEnd}
+        onPointerDown={leaveEnd}
+        onKeyDown={leaveEnd}
         className="h-full w-full flex-grow overflow-auto overscroll-auto entries-page-entries"
       >
         {entries.length === 0 && (

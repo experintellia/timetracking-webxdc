@@ -178,20 +178,23 @@ function RunningTimer({ entry, small }: { entry: TaskEntry; small: boolean }) {
   const start = DateTime.fromMillis(entry.start);
   const startedToday = start.hasSame(DateTime.fromMillis(now), "day");
   return (
-    <div className="px-4 pb-5 pt-6">
-      <h1 className="line-clamp-2 break-words text-2xl font-bold">
-        <TaskLabel label={entry.label} />
-      </h1>
-      <div className="text-[clamp(3rem,20vw,6rem)] font-extrabold leading-tight tracking-tight tabular-nums">
-        {time}
+    // a phone on its side has no room for the buttons below the time
+    <div className="px-4 pb-5 pt-6 [@media(max-height:480px)]:flex [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-6 [@media(max-height:480px)]:pt-1">
+      <div className="min-w-0 grow">
+        <h1 className="line-clamp-2 break-words text-2xl font-bold">
+          <TaskLabel label={entry.label} />
+        </h1>
+        <div className="text-[clamp(3rem,20vw,6rem)] font-extrabold leading-tight tracking-tight tabular-nums">
+          {time}
+        </div>
+        <p>
+          since{" "}
+          {start.toLocaleString(
+            startedToday ? DateTime.TIME_SIMPLE : DateTime.DATETIME_MED,
+          )}
+        </p>
       </div>
-      <p>
-        since{" "}
-        {start.toLocaleString(
-          startedToday ? DateTime.TIME_SIMPLE : DateTime.DATETIME_MED,
-        )}
-      </p>
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex gap-2 [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:flex-col">
         <button
           className="btn grow border-0 bg-white text-base text-gray-900 hover:bg-gray-100"
           onClick={() => endEntry(entry.id)}

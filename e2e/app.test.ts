@@ -260,10 +260,23 @@ test("the list of entries stays where it was", async () => {
   await phone.click("Back");
   await phone.sees("task 39.");
   await expect.poll(first).toBe(before);
-  // the tab goes to the newest one
-  await phone.click("Track");
+  // the tab goes to the newest one, down to its last button
+  await phone.start("now");
   await phone.click("Entries");
-  await phone.sees("task 0.");
+  await phone.sees("now");
+  await expect
+    .poll(() =>
+      phone.page.evaluate(() => {
+        const list = document.querySelector(".entries-page-entries")!;
+        const stop = list.querySelector('[aria-label="stop entry"]');
+        return (
+          stop &&
+          stop.getBoundingClientRect().bottom <=
+            list.getBoundingClientRect().bottom
+        );
+      }),
+    )
+    .toBe(true);
 });
 
 test("two devices edit different things about one entry", async () => {
