@@ -1,212 +1,86 @@
-import { DateTime, Duration } from "luxon";
-import { useEffect, useState } from "react";
-import { SubmitHandler, useForm } from "react-hook-form";
+import { DateTime } from "luxon";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 
 import { AlertDialog } from "../../components/AlertDialog";
-import { LabelSuggestions } from "../../components/LabelSuggestions";
-import { createEntry } from "../../store";
-import { inputDateStringToDateTime } from "../../util";
+import {
+  EntryFields,
+  timeOf,
+  type EntryValues,
+} from "../../components/EntryFields";
+import { Page } from "../../components/Page";
+import { createEntry, useStore } from "../../store";
+import { dateTimeToInputDateString } from "../../util";
+
+const HOUR = 3_600_000;
+
+const toInput = (time: number) =>
+  dateTimeToInputDateString(DateTime.fromMillis(time));
+
+/** The time since the last entry of today, or else the last hour. */
+function suggestTimes(): Pick<EntryValues, "start" | "end"> {
+  const now = Date.now();
+  const midnight = DateTime.fromMillis(now).startOf("day").toMillis();
+  const lastEnd = Math.max(
+    ...useStore
+      .getState()
+      .entries.filter((e) => !e.deleted && e.end !== undefined && e.end <= now)
+      .map((e) => e.end!),
+    0,
+  );
+  const start = lastEnd >= midnight ? lastEnd : now - HOUR;
+  return { start: toInput(start), end: toInput(now) };
+}
 
 export function CreateEntryPage() {
   const navigate = useNavigate();
+  const [another, setAnother] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [defaultValues] = useState(() => ({
+    label: "",
+    isBreak: false,
+    ...suggestTimes(),
+  }));
+  const form = useForm<EntryValues>({ defaultValues });
 
-  type FormValues = {
-    label: string;
-    isBreak: boolean;
-    start: string;
-    end: string;
-    keepCreatingEntries: boolean;
-  };
-
-  const {
-    watch,
-    register,
-    handleSubmit,
-    formState: { errors, isValid },
-    reset,
-    setValue,
-    getValues,
-  } = useForm<FormValues>({});
-
-  const [duration, setDuration] = useState<Duration | null>(null);
-
-  useEffect(() => {
-    const { unsubscribe } = watch((values) => {
-      const start =
-        values.start && inputDateStringToDateTime(values.start).toMillis();
-      const end =
-        values.end && inputDateStringToDateTime(values.end).toMillis();
-      if (!end || !start) {
-        setDuration(null);
-      } else {
-        setDuration(Duration.fromDurationLike(end - start));
-      }
-    });
-    return unsubscribe;
-  }, []);
-
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const onSubmit: SubmitHandler<FormValues> = (newValues) => {
+  const save = form.handleSubmit((values) => {
     try {
-      if (!newValues.label.trim()) {
-        throw new Error("Label missing");
-      }
-      if (!newValues.start) {
-        throw new Error("Start missing");
-      }
-      if (!newValues.end) {
-        throw new Error("End missing");
-      }
-
-      const converted_start: DateTime = inputDateStringToDateTime(
-        newValues.start,
-      );
-      const converted_end: DateTime = inputDateStringToDateTime(newValues.end);
-
-      // check that duration is over 1 and not negative
-      const duration = converted_end.diff(converted_start);
-      if (duration.toMillis() < 1000) {
-        console.log("error: duration is negative or smaller than one second", {
-          converted_start,
-          converted_end,
-          duration,
+      const start = timeOf(values.start)!;
+      const end = timeOf(values.end)!;
+      if (end - start < 1000)
+        throw new Error("The end must be after the start.");
+      createEntry(values.label, start, end, values.isBreak);
+      if (another)
+        // the next one most likely begins where this one ended
+        form.reset({
+          label: "",
+          isBreak: false,
+          start: values.end,
+          end: values.end,
         });
-        throw new Error(
-          "error: duration is negative or smaller than one second",
-        );
-      }
-
-      createEntry(
-        newValues.label,
-        converted_start.toMillis(),
-        converted_end.toMillis(),
-        !!newValues.isBreak,
-      );
-
-      if (newValues.keepCreatingEntries) {
-        reset();
-        setValue("keepCreatingEntries", true);
-      } else {
-        // go back to overview
-        navigate(-1);
-      }
-    } catch (error: any) {
-      setSubmitError(error.message);
+      else navigate(-1);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
     }
-  };
-
-  const takeOverFromStart = () => {
-    setValue("end", getValues().start);
-  };
-
-  // null while there is nothing to suggest
-  const [typedLabel, setTypedLabel] = useState<string | null>(null);
-  const registerLabel = register("label", {
-    validate: (label) => !!label.trim(),
-    onChange: (ev) => setTypedLabel(ev.target.value),
   });
 
   return (
-    <div className="absolute top-0 flex h-full w-full flex-col">
-      <div className="flex items-center py-1">
-        <button
-          className="p-2 text-start shrink-0"
-          onClick={() => navigate(-1)}
-        >
-          &lt; Back
-        </button>
-        <h1
-          className={`grow pl-3 text-xl font-bold whitespace-nowrap text-ellipsis overflow-hidden`}
-        >
-          Create Entry
-        </h1>
-      </div>
-      <hr />
-      <form onSubmit={handleSubmit(onSubmit)} className="w-full p-2">
-        <div className="flex items-center">
-          <label className={`pr-2`} htmlFor={registerLabel.name}>
-            Label
-          </label>
+    <Page title="New entry">
+      <form onSubmit={save} className="space-y-4">
+        <EntryFields form={form} />
+        <label className="flex min-h-11 items-center gap-3">
+          <span className="grow font-semibold">Add another one after it</span>
           <input
-            type="text"
-            {...registerLabel}
-            className="input input-bordered grow"
-            minLength={2}
-          />
-        </div>
-        <p className="text-red-600">{errors.label?.message}</p>
-        {typedLabel !== null && (
-          <LabelSuggestions
-            typed={typedLabel}
-            onPick={(label) => {
-              setValue("label", label, { shouldValidate: true });
-              setTypedLabel(label.endsWith(": ") ? label : null);
-            }}
-          />
-        )}
-        <br />
-        <label className={`flex items-center`}>
-          <div className="pr-2">Start</div>
-          <input
-            type="datetime-local"
-            {...register("start", { required: true })}
-            className="input input-bordered max-w-xs"
+            type="checkbox"
+            className="toggle"
+            checked={another}
+            onChange={() => setAnother(!another)}
           />
         </label>
-        <p className="text-red-600">{errors.start?.message}</p>
-        <br />
-        <label className="flex flex-wrap items-center gap-y-1">
-          <div className="pr-2">End</div>
-          <input
-            type="datetime-local"
-            {...register("end", { required: true })}
-            className="input input-bordered max-w-xs"
-          />
-          <button type="button" className="btn" onClick={takeOverFromStart}>
-            Take over from start
-          </button>
-        </label>
-        <p className="text-red-600">{errors.end?.message}</p>
-        <br />
-        {duration && (
-          <div className={`flex items-center`}>
-            Duration:{" "}
-            {duration.shiftTo("hours", "minutes", "seconds").toHuman({
-              maximumFractionDigits: 0,
-              listStyle: "narrow",
-              unitDisplay: "short",
-            })}
-          </div>
-        )}
-        <br />
-        <label className={`flex items-center`}>
-          <div className="grow pr-2">
-            Is this entry a Break? (Breaks are not counted)
-          </div>
-          <input type="checkbox" {...register("isBreak")} />
-        </label>
-        <p className="text-red-600">{errors.isBreak?.message}</p>
-        <p className="text-red-600">{errors.root?.message}</p>
-        <br />
-        <label className={`flex items-center`}>
-          <div className="grow pr-2">
-            Create another Entry after creating the current one?
-          </div>
-          <input type="checkbox" {...register("keepCreatingEntries")} />
-        </label>
-        <button className="btn w-full mt-1" role="submit" disabled={!isValid}>
-          Create Entry
-        </button>
-        {submitError && (
-          <AlertDialog
-            onClose={() => setSubmitError(null)}
-            title={"Error editing entry"}
-            message={submitError}
-          />
-        )}
+        <button className="btn btn-primary w-full">Add entry</button>
       </form>
-    </div>
+      {error && <AlertDialog message={error} onClose={() => setError(null)} />}
+    </Page>
   );
 }

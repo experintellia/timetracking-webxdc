@@ -46,29 +46,19 @@
 
 html {
   overscroll-behavior: none;
-  --rounded-btn: 0.8rem;
 }
 
-.basic-btn {
-  @apply m-3 rounded bg-blue-500 px-3 py-1.5 text-white hover:bg-blue-700 disabled:bg-gray-700 disabled:hover:bg-gray-700;
+/* on top of daisyUI, which has them on :root */
+html:root {
+  --rounded-btn: 0.8rem;
+  /* the blue of --active */
+  --p: 216 73% 45%;
+  --pf: 216 73% 38%;
+  --pc: 0 0% 100%;
 }
 
 .entries-page-entry {
   border-top: 1px solid var(--chart-line);
-}
-
-.entries-page-entry-btn {
-  @apply m-0.5 p-1 rounded
-  inline-flex items-center
-  text-gray-700 dark:text-gray-300
-  disabled:bg-gray-700 disabled:hover:bg-gray-700;
-
-  border: 1px solid rgba(129, 129, 129, 0.507);
-}
-
-.entries-page-entry-btn:hover {
-  border-color: rgba(129, 129, 129, 0.607);
-  background-color: rgba(129, 129, 129, 0.207);
 }
 
 .entries-page-entries::-webkit-scrollbar-thumb {
@@ -83,16 +73,12 @@ html {
   width: 8px;
 }
 
-.edit-entry-dirty {
-  @apply border-r-4 border-orange-300 border-solid h-12 mr-2;
-}
-
 .entries-menu {
-  @apply max-w-md transform overflow-hidden rounded bg-white dark:bg-slate-700 text-left align-middle shadow-xl transition-all;
+  @apply max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-[#2b323a] text-left align-middle shadow-xl transition-all;
 }
 
 .entries-menu button {
-  @apply flex px-2 py-1.5 w-full;
+  @apply flex min-h-12 w-full items-center gap-3 px-4;
 }
 
 .entries-menu button:hover {
@@ -100,7 +86,7 @@ html {
 }
 
 .entries-menu button .icon {
-  @apply m-0.5 w-5;
+  @apply w-5;
 }
 
 /* Colors of the charts. Text never uses them, only the marks do. The order of the
@@ -176,4 +162,33 @@ html {
 
 .btn {
   text-transform: none;
+}
+
+.btn-danger {
+  border-color: transparent;
+  background-color: #b3261e;
+  color: #ffffff;
+}
+
+.btn-danger:hover {
+  border-color: transparent;
+  background-color: #8f1d17;
+}
+
+/* iPhones center these and make them wider than the screen */
+input[type="datetime-local"],
+input[type="date"],
+input[type="time"] {
+  min-width: 0;
+  max-width: 100%;
+  appearance: none;
+}
+
+input::-webkit-date-and-time-value {
+  text-align: start;
+}
+
+.toggle:checked {
+  border-color: var(--active);
+  background-color: var(--active);
 }

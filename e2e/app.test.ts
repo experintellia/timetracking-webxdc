@@ -137,19 +137,40 @@ test("deleting, restoring and editing an entry", async () => {
   await phone.click("Entries");
   await phone.click("odd id");
   await phone.click("Delete");
-  await phone.click("Confirm");
+  await phone.click("Delete entry");
   await laptop.click("Entries");
-  await laptop.sees("No Entries yet");
+  await laptop.sees("No entries yet");
   await laptop.click("menu");
-  await laptop.click("Show Deleted");
+  await laptop.click("Show deleted");
   await laptop.click("odd id");
   await laptop.click("Restore");
   await phone.click("Entries");
   await phone.click("odd id");
   await phone.fill('input[name="label"]', "better: name");
-  await phone.click("Save Changes");
+  await phone.click("Save changes");
   await phone.sees('renamed to "better: name"');
   await laptop.sees("better: name");
+});
+
+test("adding an entry begins where the last one ended", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.click("Entries");
+  await phone.click("menu");
+  await phone.click("Add an entry");
+  // nothing was tracked today, so it is the last hour
+  await phone.sees("Takes 1 h 00 min");
+  await phone.fill('input[name="label"]', "phone call");
+  await phone.click("Add another one after it");
+  await phone.click("Add entry");
+  // the next one has no length yet
+  await phone.sees("Takes 0 s");
+  await phone.fill('input[name="label"]', "no time");
+  await phone.click("Add entry");
+  await phone.sees("The end must be after the start.");
+  await phone.click("Ok");
+  await phone.click("Back");
+  await phone.sees("phone call");
+  expect(await phone.text()).not.toContain("no time");
 });
 
 test("two devices edit different things about one entry", async () => {
@@ -161,11 +182,11 @@ test("two devices edit different things about one entry", async () => {
   await phone.click("Entries");
   await phone.click("old name");
   await phone.fill('input[name="label"]', "new name");
-  await phone.click("Save Changes");
+  await phone.click("Save changes");
   await laptop.sees('renamed to "new name"');
   // its form still has the old name
   await laptop.click("Break (not counted)");
-  await laptop.click("Save Changes");
+  await laptop.click("Save changes");
   await phone.sees("marked as a break");
   expect(await phone.text()).not.toContain('renamed to "old name"');
 });

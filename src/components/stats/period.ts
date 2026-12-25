@@ -27,15 +27,20 @@ const format = (time: number, options: Intl.DateTimeFormatOptions) =>
 const sameYear = (a: number, b: number) =>
   new Date(a).getFullYear() === new Date(b).getFullYear();
 
-const dayRange = ({ from, to }: Period) =>
-  `${format(from, { day: "numeric", month: "short", ...(!sameYear(from, to - 1) && { year: "numeric" }) })} – ${format(
-    to - 1,
-    {
-      day: "numeric",
-      month: "short",
+const dayRange = ({ from, to }: Period) => {
+  const options: Intl.DateTimeFormatOptions = {
+    day: "numeric",
+    month: "short",
+    ...(!(sameYear(from, to - 1) && sameYear(from, Date.now())) && {
       year: "numeric",
-    },
-  )}`;
+    }),
+  };
+  const formatter = new Intl.DateTimeFormat(undefined, options);
+  // says what both have in common only once, as in "Dec 21 – 27"; not in Safari 14.0
+  return formatter.formatRange
+    ? formatter.formatRange(from, to - 1)
+    : `${format(from, options)} – ${format(to - 1, options)}`;
+};
 
 /** The name of a period, for example "December 2026". */
 export function describePeriod(period: Period, unit: Unit | "range"): string {

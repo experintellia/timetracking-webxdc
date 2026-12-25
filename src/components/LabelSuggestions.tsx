@@ -24,12 +24,12 @@ export function LabelSuggestions({
   );
   if (!suggestions.length) return null;
   return (
-    <div className="flex flex-wrap" aria-label="suggestions">
+    <div className="flex flex-wrap gap-2 py-1" aria-label="suggestions">
       {suggestions.map((label) => (
         <button
           key={label}
           type="button"
-          className="entries-page-entry-btn max-w-full"
+          className="flex min-h-10 max-w-full items-center rounded-full border border-gray-400 px-3.5 hover:bg-gray-500/10 dark:border-gray-500"
           // keeps the keyboard open
           onMouseDown={(ev) => ev.preventDefault()}
           onClick={() => onPick(label)}
