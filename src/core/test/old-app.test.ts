@@ -2,7 +2,7 @@
 // (version 0.10.5), which also calculated the totals in old-app.json.
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { writeOds } from "../ods";
+import { odsContent } from "../ods";
 import { readBackups } from "../old-format";
 import { countOnce, within } from "../time";
 import { deliver, device, HOUR, view } from "./helpers";
@@ -130,8 +130,8 @@ describe("a made-up backup written by the old app", () => {
     const hours = Math.floor(
       work.reduce((sum, p) => sum + p.end - p.start, 0) / HOUR,
     );
-    const xml = new TextDecoder().decode(
-      writeOds(spans.map((s) => ({ ...s, label: byId.get(s.id)!.label }))),
+    const xml = odsContent(
+      spans.map((s) => ({ ...s, label: byId.get(s.id)!.label })),
     );
     expect(xml.split("Total, each entry once")[1]).toContain(`"PT${hours}H`);
   });

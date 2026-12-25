@@ -1,79 +1,8 @@
-// Writes an OpenDocument spreadsheet: an uncompressed zip with three small files.
+// Writes an OpenDocument spreadsheet: a zip with three small files.
 import { clock, countedRows, type Row } from "./rows";
 import { isIn, levels } from "./stats";
 import { dayOf, pad } from "./time";
-
-const encoder = new TextEncoder();
-
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
-  return n >>> 0;
-});
-function crc32(bytes: Uint8Array): number {
-  let c = ~0;
-  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255]! ^ (c >>> 8);
-  return ~c >>> 0;
-}
-
-/** fields: [offset, width in bytes, value] */
-function record(size: number, fields: [number, 2 | 4, number][]): Uint8Array {
-  const view = new DataView(new ArrayBuffer(size));
-  for (const [at, width, value] of fields)
-    if (width === 2) view.setUint16(at, value, true);
-    else view.setUint32(at, value, true);
-  return new Uint8Array(view.buffer);
-}
-
-function zip(files: [name: string, text: string][]): Uint8Array {
-  const parts: Uint8Array[] = [];
-  const directory: Uint8Array[] = [];
-  let offset = 0;
-  for (const [path, text] of files) {
-    const name = encoder.encode(path);
-    const data = encoder.encode(text);
-    const crc = crc32(data);
-    // the same fields follow each other in both headers
-    const shared = (at: number): [number, 2 | 4, number][] => [
-      [at, 2, 0x800], // names are UTF-8
-      [at + 6, 2, 33], // 1 January 1980
-      [at + 8, 4, crc],
-      [at + 12, 4, data.length],
-      [at + 16, 4, data.length],
-      [at + 20, 2, name.length],
-    ];
-    parts.push(
-      record(30, [[0, 4, 0x04034b50], [4, 2, 20], ...shared(6)]),
-      name,
-      data,
-    );
-    directory.push(
-      record(46, [
-        [0, 4, 0x02014b50],
-        [4, 2, 20],
-        [6, 2, 20],
-        ...shared(8),
-        [42, 4, offset],
-      ]),
-      name,
-    );
-    offset += 30 + name.length + data.length;
-  }
-  const end = record(22, [
-    [0, 4, 0x06054b50],
-    [8, 2, files.length],
-    [10, 2, files.length],
-    [12, 4, directory.reduce((sum, b) => sum + b.length, 0)],
-    [16, 4, offset],
-  ]);
-  const all = [...parts, ...directory, end];
-  const out = new Uint8Array(all.reduce((sum, b) => sum + b.length, 0));
-  let at = 0;
-  for (const b of all) {
-    out.set(b, at);
-    at += b.length;
-  }
-  return out;
-}
+import { zip } from "./zip";
 
 const escape = (s: string) =>
   s
@@ -105,14 +34,14 @@ const namespaces = (list: [string, string][]) =>
     .join(" ");
 
 /**
- * One sheet with the entries of one person, or of one of their projects, and one with the totals per project,
+ * The content of the spreadsheet. One sheet with the entries of one person, or of one of their projects, and one with the totals per project,
  * which follow when rows are edited or removed.
  *
  * Shared time counts once, as in the app. For that, the rows show what is left
  * of an overlapped entry, and a note shows its real times. An entry with another
  * one inside it gets two rows.
  */
-export function writeOds(entries: Row[], project = ""): Uint8Array {
+export function odsContent(entries: Row[], project = ""): string {
   const rows = countedRows(entries, project);
 
   const work = rows.filter((r) => !r.isBreak);
@@ -142,7 +71,7 @@ export function writeOds(entries: Row[], project = ""): Uint8Array {
   const heading = (...names: string[]) =>
     row(...names.map((n) => text(n, "b")));
 
-  const content =
+  return (
     `<?xml version="1.0" encoding="UTF-8"?><office:document-content ${namespaces(
       [
         ["office", "office:1.0"],
@@ -192,12 +121,16 @@ export function writeOds(entries: Row[], project = ""): Uint8Array {
       text("Total, each entry once", "b"),
       duration(`of:=SUMPRODUCT(${time})`, sum(work), "db"),
     ) +
-    `</table:table></office:spreadsheet></office:body></office:document-content>`;
+    `</table:table></office:spreadsheet></office:body></office:document-content>`
+  );
+}
 
+/** The file, see `odsContent`. */
+export function writeOds(entries: Row[], project = ""): Promise<Uint8Array> {
   const type = "application/vnd.oasis.opendocument.spreadsheet";
   return zip([
     ["mimetype", type],
-    ["content.xml", content],
+    ["content.xml", odsContent(entries, project)],
     [
       "META-INF/manifest.xml",
       `<?xml version="1.0" encoding="UTF-8"?><manifest:manifest ${namespaces([["manifest", "manifest:1.0"]])} manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="${type}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>`,

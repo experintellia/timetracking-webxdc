@@ -1,7 +1,8 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { writeCsv } from "../csv";
-import { writeOds } from "../ods";
+import { odsContent, writeOds } from "../ods";
 import type { Row } from "../rows";
+import { inflateRawSync } from "node:zlib";
 import { clockTime } from "../time";
 import { HOUR, T0 } from "./helpers";
 
@@ -17,8 +18,7 @@ const entry = (
   end: T0 + to * HOUR,
   isBreak,
 });
-/** The files are stored uncompressed, so the XML can be read directly. */
-const xml = (rows: Row[]) => new TextDecoder().decode(writeOds(rows));
+const xml = (rows: Row[]) => odsContent(rows);
 const totals = (rows: Row[]) =>
   Object.fromEntries(
     [
@@ -121,9 +121,60 @@ test("the export of one project leaves out time that counts for another", () => 
     entry("website", 3, 4),
     entry("website: pause", 4, 5, true),
   ];
-  const text = new TextDecoder().decode(writeOds(rows, "website"));
+  const text = odsContent(rows, "website");
   expect(text).not.toContain("mail");
   expect(text).not.toContain("pause");
   expect(writeCsv(rows, "website").match(/\r\n/g)).toHaveLength(1 + 3);
   expect(text).toMatch(/Total, each entry once.*?time-value="PT03H00M/);
+});
+
+/** Reads the zip from its directory, as other programs do. */
+function unzip(
+  file: Uint8Array,
+): Map<string, { method: number; text: string }> {
+  const zip = Buffer.from(file);
+  const end = zip.length - 22;
+  expect(zip.readUInt32LE(end)).toBe(0x06054b50);
+  const files = new Map<string, { method: number; text: string }>();
+  let at = zip.readUInt32LE(end + 16);
+  for (let n = zip.readUInt16LE(end + 10); n > 0; n--) {
+    const [method, size, full, nameLength, offset] = [
+      zip.readUInt16LE(at + 10),
+      zip.readUInt32LE(at + 20),
+      zip.readUInt32LE(at + 24),
+      zip.readUInt16LE(at + 28),
+      zip.readUInt32LE(at + 42),
+    ];
+    const name = zip.subarray(at + 46, at + 46 + nameLength).toString();
+    const from = offset + 30 + nameLength;
+    const data = zip.subarray(from, from + size);
+    const content = method === 8 ? inflateRawSync(data) : data;
+    expect(content.length).toBe(full);
+    files.set(name, { method, text: content.toString() });
+    at += 46 + nameLength;
+  }
+  expect(at).toBe(end);
+  return files;
+}
+
+test("the file is compressed, except for its type", async () => {
+  const rows = Array.from({ length: 200 }, (_, i) =>
+    entry("website: relaunch", i, i + 1),
+  );
+  const file = await writeOds(rows);
+  const files = unzip(file);
+  expect(files.get("mimetype")!.method).toBe(0);
+  expect(files.get("content.xml")).toEqual({ method: 8, text: xml(rows) });
+  expect(file.length).toBeLessThan(xml(rows).length / 10);
+});
+
+test("without compression in the browser, the file is only larger", async () => {
+  vi.stubGlobal("CompressionStream", undefined);
+  try {
+    const rows = [entry("Ünï & co", 0, 1)];
+    const files = unzip(await writeOds(rows));
+    expect(files.get("content.xml")).toEqual({ method: 0, text: xml(rows) });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

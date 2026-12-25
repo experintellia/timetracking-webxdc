@@ -408,6 +408,7 @@ test("a move to another chat with a backup", async () => {
   await phone.click("Backup");
   await phone.click("Export Backup");
   await phone.click("Export Spreadsheet");
+  await expect.poll(() => phone.files.length).toBe(2);
   await phone.click("Export CSV");
   await expect.poll(() => phone.files.length).toBe(3);
   const [backup, ods, csv] = phone.files;
