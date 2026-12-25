@@ -27,15 +27,12 @@ function App() {
   };
 
   return (
-    <div className="flex h-full flex-col" style={{ maxHeight: "100vh" }}>
+    <div className="flex h-full flex-col">
       <PersonSwitcher />
-      <div
-        className="relative flex-grow overflow-auto"
-        style={{ maxHeight: "calc(100vh - 4rem)" }}
-      >
+      <div className="relative min-h-0 flex-1 overflow-auto">
         <Outlet />
       </div>
-      <div className="btm-nav" style={{ position: "relative" }}>
+      <div className="btm-nav">
         <button
           className={location.pathname === "/" ? "active" : undefined}
           onClick={() => navigate("/")}

@@ -3,6 +3,34 @@
   margin: 0 auto;
 }
 
+/* See viewport.ts. Dialogs are outside of #root. */
+#root,
+#headlessui-portal-root .fixed.inset-0 {
+  height: var(--free-height, 100%);
+  bottom: auto;
+}
+
+#root .btm-nav {
+  position: relative;
+  flex-shrink: 0;
+  height: calc(4rem + env(safe-area-inset-bottom));
+}
+
+/* the keyboard covers the home bar of the phone */
+.keyboard-open #root .btm-nav {
+  height: 4rem;
+  padding-bottom: 0;
+}
+
+/* iPhones zoom in on fields with smaller text and do not zoom out again. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 html {
   overscroll-behavior: none;
 }

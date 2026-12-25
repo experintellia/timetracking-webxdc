@@ -157,7 +157,7 @@ export function CreateEntryPage() {
         </label>
         <p className="text-red-600">{errors.start?.message}</p>
         <br />
-        <label className={`flex items-center`}>
+        <label className="flex flex-wrap items-center gap-y-1">
           <div className="pr-2">End</div>
           <input
             type="datetime-local"
