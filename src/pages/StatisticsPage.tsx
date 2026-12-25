@@ -2,6 +2,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChartPieIcon,
+  ChevronDownIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -10,11 +11,15 @@ import { Calendar } from "../components/stats/Calendar";
 import { Balance, Goal } from "../components/stats/Goal";
 import { Heatmap } from "../components/stats/Heatmap";
 import { Pie } from "../components/stats/Pie";
+import { Section } from "../components/stats/Section";
 import { TimeOfDay } from "../components/stats/TimeOfDay";
 import { drawPicture } from "../components/stats/picture";
 import { ProjectList } from "../components/stats/ProjectList";
 import {
   barUnit,
+  describeHours,
+  describeMost,
+  nameOfBars,
   choices,
   describePeriod,
   everything,
@@ -35,6 +40,7 @@ import {
   split,
   summary,
   timeIn,
+  timeOfDay,
   type Period,
 } from "../core";
 import { RenameDialog } from "../components/stats/RenameDialog";
@@ -97,7 +103,7 @@ export function StatisticsPage() {
     () => allWork.filter((w) => isIn(w.label, project)),
     [allWork, project],
   );
-  const { work, items, pie, numbers, bars, times } = useMemo(() => {
+  const { work, items, pie, numbers, bars, times, hours } = useMemo(() => {
     const work = inPeriod(projectWork, { from, to });
     const items = split(work, project);
     const bars = parts({ from, to }, unit);
@@ -108,6 +114,7 @@ export function StatisticsPage() {
       numbers: summary(work, perDay(work)),
       bars,
       times: timeIn(work, bars),
+      hours: timeOfDay(work),
     };
   }, [projectWork, project, from, to, unit]);
   const [selectedSlice, setSelectedSlice] = useState<number | null>(null);
@@ -153,17 +160,16 @@ export function StatisticsPage() {
       : choice === "day"
         ? entryCount
         : `on ${numbers.days} ${numbers.days === 1 ? "day" : "days"}, ${formatDuration(numbers.ms / numbers.days)} per day, ${entryCount}`;
-  const calendar = (
-    <Calendar
-      key={from}
-      work={work}
-      period={period}
-      project={project}
-      slices={pie}
-      canEdit={isMe}
-      onOpenDay={(time) => change({ show: "day", at: String(time) }, false)}
-    />
+  const year = periodOf("year", Math.min(now, to - 1));
+  const hoursInYear = useMemo(
+    () =>
+      timeIn(inPeriod(projectWork, { from: year.from, to: year.to }), [
+        { from: year.from, to: year.to },
+      ])[0],
+    [projectWork, year.from, year.to],
   );
+  const goal = goals.get(project) ?? 0;
+  const most = items.reduce((a, b) => (b.ms > a.ms ? b : a), items[0]);
 
   const periodName = describePeriod(
     period,
@@ -190,38 +196,43 @@ export function StatisticsPage() {
   return (
     <div ref={top} className="flex min-h-full flex-col pb-4" {...swipe}>
       <div className="flex items-center gap-2 p-2">
-        <select
-          aria-label="period"
-          className="select select-bordered select-sm py-0"
-          value={choice}
-          onChange={(ev) => {
-            const next = ev.target.value as Choice;
-            change(
-              next === "custom"
-                ? { show: next, from: dayOf(from), to: dayOf(to - 1) }
-                : // go to the part of the period that is closest to today
-                  { show: next, at: String(Math.min(now, to - 1)) },
-            );
-          }}
-        >
-          {choices.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
         {canStep && (
           <button
             aria-label="earlier"
-            className="btn btn-square btn-sm"
+            className="btn btn-square btn-ghost btn-sm"
             onClick={goEarlier}
           >
             <ChevronLeftIcon className="w-5" />
           </button>
         )}
-        {choice === "custom" ? (
-          <div className="flex min-w-0 grow flex-wrap items-center gap-1">
-            {(["from", "to"] as const).map((name) => (
+        <div className="flex min-w-0 grow flex-wrap items-center justify-center gap-1">
+          {/* The list of the phone opens when the name of the period is tapped. */}
+          <label className="relative flex min-h-8 items-center gap-1 px-2 font-semibold focus-within:outline focus-within:outline-2">
+            {choice === "custom" ? "Custom" : periodName}
+            <ChevronDownIcon className="w-4 shrink-0" />
+            <select
+              aria-label="period"
+              className="absolute inset-0 w-full cursor-pointer appearance-none text-base opacity-0"
+              value={choice}
+              onChange={(ev) => {
+                const next = ev.target.value as Choice;
+                change(
+                  next === "custom"
+                    ? { show: next, from: dayOf(from), to: dayOf(to - 1) }
+                    : // go to the part of the period that is closest to today
+                      { show: next, at: String(Math.min(now, to - 1)) },
+                );
+              }}
+            >
+              {choices.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {choice === "custom" &&
+            (["from", "to"] as const).map((name) => (
               <input
                 key={name}
                 type="date"
@@ -233,14 +244,11 @@ export function StatisticsPage() {
                 }
               />
             ))}
-          </div>
-        ) : (
-          <span className="grow text-center text-sm">{periodName}</span>
-        )}
+        </div>
         {canStep && (
           <button
             aria-label="later"
-            className="btn btn-square btn-sm"
+            className="btn btn-square btn-ghost btn-sm disabled:bg-transparent"
             disabled={!canGoLater}
             onClick={goLater}
           >
@@ -250,7 +258,7 @@ export function StatisticsPage() {
       </div>
 
       {project && (
-        <nav aria-label="project" className="flex px-3 pb-1 text-sm">
+        <nav aria-label="project" className="flex px-4 pb-1 text-sm">
           <div className="grow">
             <button
               className="underline"
@@ -294,30 +302,10 @@ export function StatisticsPage() {
         />
       )}
 
-      <div className="px-3">
-        <div className="text-3xl font-bold">{formatDuration(numbers.ms)}</div>
+      <div className="px-4 pb-6">
+        <div className="text-4xl font-bold">{formatDuration(numbers.ms)}</div>
         <div className="text-sm opacity-70">{details}</div>
       </div>
-
-      {choice === "month" && (
-        <Goal
-          key={project}
-          project={project}
-          goal={goals.get(project) ?? 0}
-          done={numbers.ms}
-          month={period}
-          canEdit={isMe}
-        />
-      )}
-
-      {(choice === "quarter" || choice === "year" || choice === "all") && (
-        <Balance
-          goal={goals.get(project) ?? 0}
-          done={numbers.ms}
-          period={period}
-          first={projectWork[0]?.start}
-        />
-      )}
 
       {numbers.ms === 0 ? (
         <div className="flex flex-col items-center p-12 opacity-70">
@@ -326,8 +314,39 @@ export function StatisticsPage() {
         </div>
       ) : (
         <>
+          <Section
+            name="projects"
+            title={project ? "Tasks" : "Projects"}
+            hint={`${most.name} ${Math.round((most.ms / numbers.ms) * 100)}%`}
+          >
+            <div className="flex items-start gap-5">
+              {pie.length > 1 && (
+                <Pie
+                  slices={pie}
+                  selected={selectedSlice}
+                  onSelect={setSelectedSlice}
+                />
+              )}
+              <ProjectList
+                items={items}
+                slices={pie}
+                project={project}
+                onOpen={(path) => change({ project: path }, false)}
+              />
+            </div>
+            {slice && (
+              <p className="pt-2 text-sm" role="status">
+                {slice.name}: {formatDuration(slice.ms)},{" "}
+                {Math.round((slice.ms / numbers.ms) * 100)}%
+              </p>
+            )}
+          </Section>
           {choice !== "day" && (
-            <>
+            <Section
+              name="bars"
+              title={nameOfBars(unit)}
+              hint={describeMost(bars, times, unit)}
+            >
               <Bars
                 bars={bars}
                 times={times}
@@ -335,62 +354,101 @@ export function StatisticsPage() {
                 selected={selectedBar}
                 onSelect={setSelectedBar}
               />
-              <p
-                className="flex min-h-8 items-center px-3 text-sm"
-                role="status"
-              >
-                {selected && (
-                  <>
-                    <span className="grow">
-                      {describePeriod(selected, unit)}:{" "}
-                      {formatDuration(times[selectedBar!])}
-                    </span>
-                    {unit !== "quarter" && (
-                      <button
-                        className="underline"
-                        onClick={() =>
-                          change(
-                            { show: unit, at: String(selected.from) },
-                            false,
-                          )
-                        }
-                      >
-                        Open this {unit}
-                      </button>
-                    )}
-                  </>
-                )}
-              </p>
-            </>
-          )}
-          {choice === "day" && calendar}
-          {pie.length > 1 && (
-            <>
-              <Pie
-                slices={pie}
-                selected={selectedSlice}
-                onSelect={setSelectedSlice}
-              />
-              {slice && (
-                <p className="px-3 text-center text-sm" role="status">
-                  {slice.name}: {formatDuration(slice.ms)},{" "}
-                  {Math.round((slice.ms / numbers.ms) * 100)}%
+              {selected && (
+                <p className="flex pt-2 text-sm" role="status">
+                  <span className="grow">
+                    {describePeriod(selected, unit)}:{" "}
+                    {formatDuration(times[selectedBar!])}
+                  </span>
+                  {unit !== "quarter" && (
+                    <button
+                      className="underline"
+                      onClick={() =>
+                        change({ show: unit, at: String(selected.from) }, false)
+                      }
+                    >
+                      Open this {unit}
+                    </button>
+                  )}
                 </p>
               )}
-            </>
+            </Section>
           )}
-          <ProjectList
-            items={items}
-            slices={pie}
+          {(choice === "day" || choice === "week") && (
+            <Section name="calendar" title="Calendar">
+              <Calendar
+                key={from}
+                work={work}
+                period={period}
+                project={project}
+                slices={pie}
+                canEdit={isMe}
+                onOpenDay={(time) =>
+                  change({ show: "day", at: String(time) }, false)
+                }
+              />
+            </Section>
+          )}
+          {choice !== "day" && (
+            <Section
+              name="time-of-day"
+              title="Time of day"
+              hint={describeHours(hours)}
+            >
+              <TimeOfDay work={work} days={numbers.days} />
+            </Section>
+          )}
+        </>
+      )}
+      {choice === "month" && (goal > 0 || isMe) && (
+        <Section
+          name="goal"
+          title="Goal"
+          hint={
+            goal
+              ? `${Math.round((numbers.ms / (goal * 3_600_000)) * 100)}% of ${goal} h`
+              : "none"
+          }
+        >
+          <Goal
+            key={project}
             project={project}
-            onOpen={(path) => change({ project: path }, false)}
+            goal={goal}
+            done={numbers.ms}
+            month={period}
+            canEdit={isMe}
           />
-          {choice === "week" && calendar}
-          {choice !== "day" && <TimeOfDay work={work} days={numbers.days} />}
-          <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            <span className="grow">
-              Send this time{project && " for this project"} as
-            </span>
+        </Section>
+      )}
+      {(choice === "quarter" || choice === "year" || choice === "all") &&
+        goal > 0 &&
+        projectWork.length > 0 && (
+          <Section name="goal" title="Goal" hint={`${goal} h per month`}>
+            <Balance
+              goal={goal}
+              done={numbers.ms}
+              period={period}
+              first={projectWork[0]?.start}
+            />
+          </Section>
+        )}
+      <Section
+        name="year"
+        title="Whole year"
+        hint={`${Math.round(hoursInYear / 3_600_000).toLocaleString()} h in ${new Date(year.from).getFullYear()}`}
+      >
+        <Heatmap
+          work={projectWork}
+          year={year}
+          shown={period}
+          onOpenWeek={(time) =>
+            change({ show: "week", at: String(time) }, false)
+          }
+        />
+      </Section>
+      {numbers.ms > 0 && (
+        <Section name="send" title="Send" hint="picture, spreadsheet, CSV">
+          <div className="flex flex-wrap gap-2">
             <button className="btn btn-sm" onClick={sendPicture}>
               Picture
             </button>
@@ -406,14 +464,8 @@ export function StatisticsPage() {
               </button>
             ))}
           </div>
-        </>
+        </Section>
       )}
-      <Heatmap
-        work={projectWork}
-        year={periodOf("year", Math.min(now, to - 1))}
-        shown={period}
-        onOpenWeek={(time) => change({ show: "week", at: String(time) }, false)}
-      />
     </div>
   );
 }

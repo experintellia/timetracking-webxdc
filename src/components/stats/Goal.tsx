@@ -29,7 +29,7 @@ export function Goal({
   if (editing)
     return (
       <form
-        className="flex items-center gap-2 px-3 py-2"
+        className="flex items-center gap-2"
         onSubmit={(ev) => {
           ev.preventDefault();
           const hours = Number(new FormData(ev.currentTarget).get("hours"));
@@ -64,15 +64,17 @@ export function Goal({
   if (!goal)
     return canEdit ? (
       <button
-        className="px-3 py-2 text-start text-sm underline"
+        className="text-start text-sm underline"
         onClick={() => setEditing(true)}
       >
         Set a monthly goal
       </button>
-    ) : null;
+    ) : (
+      <p className="text-sm">No monthly goal</p>
+    );
 
   return (
-    <div className="chart px-3 py-2">
+    <div className="chart">
       <div className="flex text-sm">
         <span className="grow">
           Goal: {goal} h,{" "}
@@ -132,7 +134,7 @@ export function Balance({
   if (counted.from >= counted.to) return null;
   const over = done - goalFor(goal * HOUR, counted);
   return (
-    <div className="px-3 py-2 text-sm">
+    <div className="text-sm">
       <p>
         {Math.abs(over) < 60_000
           ? "Exactly your goal"

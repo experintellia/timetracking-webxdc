@@ -195,6 +195,20 @@ test("every view of the statistics", async () => {
     entry("4", "website: relaunch: build", 24 * 400, 3),
   ]);
   await phone.click("Statistics");
+  await phone.sees("Whole year");
+  // everything is folded up at first, and what was opened stays open
+  expect(await phone.page.$$("svg[role]")).toHaveLength(0);
+  for (const section of [
+    "Projects",
+    "Days",
+    "Calendar",
+    "Time of day",
+    "Whole year",
+    "Send",
+  ])
+    await phone.click(section);
+  await phone.click("Track");
+  await phone.click("Statistics");
   for (const view of [
     "day",
     "week",
@@ -205,7 +219,9 @@ test("every view of the statistics", async () => {
     "all",
   ]) {
     await phone.choose("period", view);
-    await phone.sees("day by day");
+    await phone.sees("over 8 h");
+    // a day without work has nothing to send
+    if (view !== "day") await phone.sees("Spreadsheet");
   }
   await phone.choose("period", "year");
   await phone.click("Picture");
@@ -241,6 +257,7 @@ test("a move to another chat with a backup", async () => {
   await phone.click("It really took");
   await phone.click("Statistics");
   await phone.choose("period", "month");
+  await phone.click("Goal");
   await phone.click("Set a monthly goal");
   await phone.fill('input[name="hours"]', "30");
   await phone.click("Save");
@@ -266,7 +283,7 @@ test("a move to another chat with a backup", async () => {
     expect(await next.text()).not.toMatch(/to check/);
     await next.click("Statistics");
     await next.choose("period", "month");
-    await next.sees("Goal: 30 h");
+    await next.sees(/Goal\s+\d+% of 30 h/);
     expect(next.errors).toEqual([]);
   } finally {
     await other.close();
@@ -364,8 +381,9 @@ test("swiping goes to another period", async () => {
   const shown = () =>
     phone.page.evaluate(
       () =>
-        document.querySelector('button[aria-label="earlier"]')!
-          .nextElementSibling!.textContent,
+        document
+          .querySelector('button[aria-label="earlier"]')!
+          .nextElementSibling!.querySelector("label")!.firstChild!.textContent,
     );
 
   // there is nothing after today
@@ -382,6 +400,7 @@ test("swiping goes to another period", async () => {
   await expect.poll(shown).toBe(`${year}`);
 
   // the days of a year have their own scrolling
+  await phone.click("Whole year");
   const box = await phone.page.evaluate(() => {
     const heatmap = document.querySelector(".overflow-x-auto")!;
     heatmap.scrollIntoView({ block: "center" });

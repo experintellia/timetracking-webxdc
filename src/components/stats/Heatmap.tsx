@@ -62,8 +62,7 @@ export function Heatmap({
   }, [last, from]);
 
   return (
-    <div className="chart px-3 py-2">
-      <h2 className="font-medium">{new Date(from).getFullYear()} day by day</h2>
+    <div className="chart">
       <div ref={scroller} className="overflow-x-auto">
         <svg
           width={width}

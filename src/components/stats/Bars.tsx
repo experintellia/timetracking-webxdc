@@ -42,7 +42,7 @@ export function Bars({
   const labels = barLabels(bars, unit);
 
   return (
-    <div className="chart px-3 pt-2">
+    <div className="chart pt-2">
       <div className="relative ml-10 mt-2 flex h-36 items-end border-b border-[--chart-line]">
         {[1, 0.5].map((part) => (
           <div

@@ -9,8 +9,7 @@ export function TimeOfDay({ work, days }: { work: Work[]; days: number }) {
   const hours = useMemo(() => timeOfDay(work), [work]);
   if (!days) return null;
   return (
-    <div className="chart px-3 py-2">
-      <h2 className="font-medium">Time of day</h2>
+    <div className="chart">
       <p className="text-sm text-[--chart-muted]">
         Average per worked day, for each hour
       </p>
