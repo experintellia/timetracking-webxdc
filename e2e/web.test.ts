@@ -50,6 +50,35 @@ async function start(page: Page, task: string) {
   await click(page, "Start");
 }
 
+/** Closes the page once the task is stored. It is on the screen a bit earlier. */
+async function closeWhenSaved(page: Page, task: string) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<string>((resolve, reject) => {
+              const request = indexedDB.open("timetracking");
+              request.onerror = () => reject(request.error);
+              request.onsuccess = () => {
+                const all = request.result
+                  .transaction("updates")
+                  .objectStore("updates")
+                  .getAll();
+                all.onerror = () => reject(all.error);
+                all.onsuccess = () => {
+                  request.result.close();
+                  resolve(JSON.stringify(all.result));
+                };
+              };
+            }),
+        ),
+      { timeout: 5000 },
+    )
+    .toContain(task);
+  await page.close();
+}
+
 test("entries are still there after closing the website", async () => {
   let page = await open();
   await sees(page, /Start your first task/);
@@ -57,7 +86,7 @@ test("entries are still there after closing the website", async () => {
   await sees(page, /website: design\s+0:00:\d\d/);
   await start(page, "meeting");
   await sees(page, /meeting\s+0:00:\d\d/);
-  await page.close();
+  await closeWhenSaved(page, "meeting");
 
   page = await open();
   await sees(page, /meeting\s+0:00:\d\d/);
