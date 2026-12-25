@@ -147,31 +147,51 @@ export function EntriesPage() {
     ),
   });
 
-  // The height of an entry is only known once it is on the screen, so the end
-  // moves a bit after scrolling there.
-  const stayAtEnd = useRef(false);
-  const height = rowVirtualizer.getTotalSize();
-  useLayoutEffect(() => {
+  /** Where the list was sent to: the entries from a time on, or the newest ones. */
+  const target = useRef<{ time?: number } | null>(null);
+
+  const topOfTarget = () => {
     const list = parentRef.current;
-    if (list && stayAtEnd.current) list.scrollTop = list.scrollHeight;
-  }, [height]);
-
-  const leaveEnd = () => {
-    stayAtEnd.current = false;
-  };
-
-  /** Shows the entries from this time on. Without a time, the newest ones. */
-  const goTo = (time?: number) => {
-    if (!entries.length) return;
+    if (!list || !target.current) return undefined;
+    const { time } = target.current;
+    const end = list.scrollHeight - list.clientHeight;
     const index =
       time === undefined
         ? -1
         : entries.findIndex(
             (e) => e.type === EntryType.TaskEntry && e.start >= time,
           );
-    stayAtEnd.current = index < 0;
-    if (index < 0) rowVirtualizer.scrollToIndex(entries.length - 1);
-    else rowVirtualizer.scrollToIndex(index, { align: "start" });
+    if (index < 0) return end;
+    return Math.min(
+      end,
+      rowVirtualizer.getOffsetForIndex(index, "start")?.[0] ?? end,
+    );
+  };
+  const scrollToTarget = () => {
+    const top = topOfTarget();
+    if (top !== undefined) parentRef.current!.scrollTop = top;
+  };
+
+  /** Shows the entries from this time on. Without a time, the newest ones. */
+  const goTo = (time?: number) => {
+    target.current = { time };
+    scrollToTarget();
+  };
+
+  // The height of an entry is only known once it is on the screen, so the
+  // target moves a bit after scrolling there.
+  const height = rowVirtualizer.getTotalSize();
+  useLayoutEffect(scrollToTarget, [height]);
+
+  const onScroll = () => {
+    const top = topOfTarget();
+    // scrolled away by the user
+    if (
+      top !== undefined &&
+      Math.abs(parentRef.current!.scrollTop - top) > HEADING
+    )
+      target.current = null;
+    updateFirstTime();
   };
 
   // when the first entry on the screen started
@@ -312,10 +332,7 @@ export function EntriesPage() {
       </div>
       <div
         ref={parentRef}
-        onScroll={updateFirstTime}
-        onWheel={leaveEnd}
-        onPointerDown={leaveEnd}
-        onKeyDown={leaveEnd}
+        onScroll={onScroll}
         className="h-full w-full flex-grow overflow-auto overscroll-auto entries-page-entries"
       >
         {entries.length === 0 && (
