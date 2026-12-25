@@ -6,6 +6,8 @@ import { useNow } from "../useNow";
 import { formatDuration } from "../util";
 import { LabelSuggestions } from "./LabelSuggestions";
 import { AlertDialog } from "./AlertDialog";
+import { useProjectColor } from "./projectColor";
+import { TaskLabel } from "./TaskLabel";
 import { Totals } from "./Totals";
 
 const showTime = (time: number) =>
@@ -27,6 +29,7 @@ export function NameAfterwards() {
   const since = useStore((s) => s.unnamedSince);
   const entries = useStore((s) => s.entries);
 
+  const colorOf = useProjectColor();
   const now = useNow();
 
   const [label, setLabel] = useState("");
@@ -57,21 +60,18 @@ export function NameAfterwards() {
       <Totals />
 
       {running ? (
-        <div className="flex items-center p-3">
+        <div className="flex items-center gap-3 p-4">
           <p className="grow">
             The timer for “{running.label}” is running since{" "}
             {showTime(running.start)}. Stop it, then name what comes after it.
           </p>
-          <button
-            className="btn btn-error"
-            onClick={() => endEntry(running.id)}
-          >
+          <button className="btn" onClick={() => endEntry(running.id)}>
             <StopIcon className="w-5" /> Stop
           </button>
         </div>
       ) : (
         <form
-          className="space-y-3 p-3"
+          className="space-y-3 p-4"
           onSubmit={(ev) => {
             ev.preventDefault();
             name(label);
@@ -82,7 +82,7 @@ export function NameAfterwards() {
               <div className="text-sm">
                 {since === undefined ? "Your day has not started" : "Unnamed"}
               </div>
-              <div className="text-3xl font-bold tabular-nums">
+              <div className="text-4xl font-bold tabular-nums">
                 {since === undefined ? "–" : formatDuration(now - since)}
               </div>
             </div>
@@ -91,7 +91,7 @@ export function NameAfterwards() {
               <input
                 type="time"
                 aria-label="since"
-                className="input input-bordered input-sm"
+                className="input input-bordered"
                 value={
                   typedStart ??
                   (since === undefined
@@ -111,19 +111,19 @@ export function NameAfterwards() {
             onChange={(ev) => setLabel(ev.target.value)}
           />
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-sm grow" disabled={!label.trim()}>
+            <button className="btn btn-primary grow" disabled={!label.trim()}>
               Save
             </button>
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn"
               onClick={() => name(label.trim() || "Break", true)}
             >
               Break
             </button>
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn"
               title="Leaves the time before without a name"
               onClick={() => startDay()}
             >
@@ -133,7 +133,7 @@ export function NameAfterwards() {
         </form>
       )}
 
-      <div className="grow overflow-y-auto overscroll-contain px-3">
+      <div className="grow overflow-y-auto overscroll-contain px-4">
         {!running && (
           <LabelSuggestions
             typed={label}
@@ -144,14 +144,29 @@ export function NameAfterwards() {
             }
           />
         )}
-        {today.length > 0 && <h2 className="pt-2 font-medium">Today</h2>}
+        {today.length > 0 && (
+          <h2 className="pb-1 pt-4 text-lg font-bold">Today</h2>
+        )}
         {[...today].reverse().map((e) => (
-          <div key={e.id} className="entries-page-entry flex py-1">
-            <span className={`grow ${e.is_break ? "opacity-60" : ""}`}>
-              {e.label}
+          <div
+            key={e.id}
+            className="flex items-center gap-3 border-t border-[--chart-line] py-2"
+          >
+            <span
+              className="w-1.5 shrink-0 self-stretch rounded"
+              style={{
+                backgroundColor: e.is_break
+                  ? "var(--chart-rest)"
+                  : colorOf(e.label).mark,
+              }}
+            />
+            <span
+              className={`min-w-0 grow break-words ${e.is_break ? "opacity-70" : "font-medium"}`}
+            >
+              {e.is_break ? e.label : <TaskLabel label={e.label} />}
               {e.is_break && e.label !== "Break" && " (break)"}
             </span>
-            <span className="shrink-0 whitespace-nowrap pl-2 tabular-nums">
+            <span className="shrink-0 whitespace-nowrap text-sm tabular-nums">
               {showTime(e.start)} – {e.end ? showTime(e.end) : "…"}
             </span>
           </div>

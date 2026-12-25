@@ -1,4 +1,4 @@
-import { Dialog } from "@headlessui/react";
+import { Modal } from "../Modal";
 import { useMemo, useState } from "react";
 import { cleanLabel, isIn } from "../../core";
 import { renameProject, useStore } from "../../store";
@@ -32,54 +32,47 @@ export function RenameDialog({
   }, [entries, project, to]);
 
   return (
-    <Dialog open={true} onClose={() => onClose()} className="relative z-50">
-      <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <Dialog.Panel className="w-full max-w-sm rounded bg-white p-4 dark:bg-stone-800">
-            <form
-              className="space-y-3"
-              onSubmit={(ev) => {
-                ev.preventDefault();
-                if (!to || to === project) return;
-                renameProject(project, to);
-                onClose(to);
-              }}
-            >
-              <Dialog.Title as="h3" className="text-lg font-bold">
-                Rename in all entries
-              </Dialog.Title>
-              <input
-                type="text"
-                aria-label="new name"
-                className="input input-bordered w-full"
-                value={typed}
-                onChange={(ev) => setTyped(ev.target.value)}
-              />
-              {typed !== project && (
-                <LabelSuggestions typed={typed} onPick={setTyped} max={5} />
-              )}
-              <p className="text-sm">
-                {count(affected)} in all periods will change.
-                {there > 0 &&
-                  ` There are already ${count(there)} in “${to}”. You cannot separate the two again later in one step.`}
-              </p>
-              <div className="flex justify-between">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onClose()}
-                >
-                  Cancel
-                </button>
-                <button className="btn btn-sm" disabled={!to || to === project}>
-                  {there > 0 ? "Merge" : "Rename"}
-                </button>
-              </div>
-            </form>
-          </Dialog.Panel>
+    <Modal title="Rename in all entries" onClose={() => onClose()}>
+      <form
+        className="space-y-4"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          if (!to || to === project) return;
+          renameProject(project, to);
+          onClose(to);
+        }}
+      >
+        <input
+          type="text"
+          aria-label="new name"
+          className="input input-bordered w-full"
+          value={typed}
+          onChange={(ev) => setTyped(ev.target.value)}
+        />
+        {typed !== project && (
+          <LabelSuggestions typed={typed} onPick={setTyped} max={5} />
+        )}
+        <p className="text-sm">
+          {count(affected)} in all periods will change.
+          {there > 0 &&
+            ` There are already ${count(there)} in “${to}”. You cannot separate the two again later in one step.`}
+        </p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn flex-1"
+            onClick={() => onClose()}
+          >
+            Cancel
+          </button>
+          <button
+            className="btn btn-primary flex-1"
+            disabled={!to || to === project}
+          >
+            {there > 0 ? "Merge" : "Rename"}
+          </button>
         </div>
-      </div>
-    </Dialog>
+      </form>
+    </Modal>
   );
 }

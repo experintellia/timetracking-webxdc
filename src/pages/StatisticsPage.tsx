@@ -207,7 +207,7 @@ export function StatisticsPage() {
         )}
         <div className="flex min-w-0 grow flex-wrap items-center justify-center gap-1">
           {/* The list of the phone opens when the name of the period is tapped. */}
-          <label className="relative flex min-h-8 items-center gap-1 px-2 font-semibold focus-within:outline focus-within:outline-2">
+          <label className="relative flex min-h-8 items-center gap-1 px-2 text-center font-semibold focus-within:outline focus-within:outline-2">
             {choice === "custom" ? "Custom" : periodName}
             <ChevronDownIcon className="w-4 shrink-0" />
             <select
@@ -231,19 +231,22 @@ export function StatisticsPage() {
               ))}
             </select>
           </label>
-          {choice === "custom" &&
-            (["from", "to"] as const).map((name) => (
-              <input
-                key={name}
-                type="date"
-                aria-label={name}
-                className="input input-bordered input-sm min-w-0 px-1"
-                value={dayOf(name === "from" ? from : to - 1)}
-                onChange={(ev) =>
-                  ev.target.value && change({ [name]: ev.target.value })
-                }
-              />
-            ))}
+          {choice === "custom" && (
+            <div className="flex w-full gap-2 px-2">
+              {(["from", "to"] as const).map((name) => (
+                <input
+                  key={name}
+                  type="date"
+                  aria-label={name}
+                  className="input input-bordered min-w-0 flex-1 px-2"
+                  value={dayOf(name === "from" ? from : to - 1)}
+                  onChange={(ev) =>
+                    ev.target.value && change({ [name]: ev.target.value })
+                  }
+                />
+              ))}
+            </div>
+          )}
         </div>
         {canStep && (
           <button
@@ -319,7 +322,7 @@ export function StatisticsPage() {
             title={project ? "Tasks" : "Projects"}
             hint={`${most.name} ${Math.round((most.ms / numbers.ms) * 100)}%`}
           >
-            <div className="flex items-start gap-5">
+            <div className="flex flex-wrap items-start justify-center gap-x-5 gap-y-3">
               {pie.length > 1 && (
                 <Pie
                   slices={pie}

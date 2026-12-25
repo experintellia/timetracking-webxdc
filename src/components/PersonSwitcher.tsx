@@ -8,8 +8,8 @@ export function PersonSwitcher() {
 
   if (people.length < 2) return null;
   return (
-    <label className="flex shrink-0 items-center bg-gray-100 p-2 dark:bg-stone-700">
-      <span className="pr-2">Showing</span>
+    <label className="flex shrink-0 items-center border-b border-[--chart-line] px-4 py-2">
+      <span className="pr-3 text-sm text-[--chart-muted]">Showing</span>
       <select
         className="select select-bordered select-sm grow py-0"
         value={person}

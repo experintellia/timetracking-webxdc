@@ -50,7 +50,7 @@ export function Goal({
             className="input input-bordered input-sm w-20"
           />
         </label>
-        <button className="btn btn-sm">Save</button>
+        <button className="btn btn-primary btn-sm">Save</button>
         <button
           type="button"
           className="btn btn-sm"

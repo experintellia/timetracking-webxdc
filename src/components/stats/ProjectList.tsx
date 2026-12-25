@@ -28,7 +28,7 @@ export function ProjectList({
   const colors = new Map(slices.map((s) => [s.path, s.color]));
 
   return (
-    <div className="min-w-0 grow">
+    <div className="min-w-0 grow basis-48">
       <ul>
         {[...items].sort(orders[order]).map((item) => {
           const own = item.path === project;

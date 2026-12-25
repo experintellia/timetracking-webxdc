@@ -1,45 +1,32 @@
-import { Dialog } from "@headlessui/react";
+import { Modal } from "./Modal";
 
+/** Asks before something is deleted. */
 export function ConfirmDialog({
   title,
   message,
+  confirm,
   onAnswer,
 }: {
-  title?: string;
+  title: string;
   message: string;
+  /** what the button says that does it */
+  confirm: string;
   onAnswer: (confirmed: boolean) => void;
 }) {
   return (
-    <Dialog
-      open={true}
-      onClose={() => onAnswer(false)}
-      className="relative z-50"
-    >
-      {/* The backdrop, rendered as a fixed sibling to the panel container */}
-      <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
-
-      {/* Full-screen container to center the panel */}
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        {/* The actual dialog panel  */}
-        <Dialog.Panel className="mx-auto max-w-sm rounded bg-white p-4 dark:bg-stone-800">
-          <Dialog.Title as="h3" className="text-lg font-bold">
-            {title}
-          </Dialog.Title>
-          <Dialog.Description>{message}</Dialog.Description>
-          <button
-            className="basic-btn float-left"
-            onClick={() => onAnswer(false)}
-          >
-            Cancel
-          </button>
-          <button
-            className="basic-btn float-right"
-            onClick={() => onAnswer(true)}
-          >
-            Confirm
-          </button>
-        </Dialog.Panel>
+    <Modal title={title} onClose={() => onAnswer(false)}>
+      <p>{message}</p>
+      <div className="flex gap-2">
+        <button className="btn flex-1" onClick={() => onAnswer(false)}>
+          Cancel
+        </button>
+        <button
+          className="btn-danger btn flex-1"
+          onClick={() => onAnswer(true)}
+        >
+          {confirm}
+        </button>
       </div>
-    </Dialog>
+    </Modal>
   );
 }

@@ -1,7 +1,19 @@
-import { Dialog } from "@headlessui/react";
+import { Modal } from "./Modal";
+import { DateTime } from "luxon";
 import type { Issue } from "../core";
 import { describeFix, describeIssue } from "../issues";
 import { applyFix, getFixes, type TaskEntry } from "../store";
+
+/** "Thu, Dec 24, 9:30 AM – 11:00 AM", with the day of the end if it is another one */
+function showTimes({ start, end }: TaskEntry) {
+  const from = DateTime.fromMillis(start);
+  const to = end === undefined ? undefined : DateTime.fromMillis(end);
+  const long = DateTime.DATETIME_MED_WITH_WEEKDAY;
+  return `${from.toLocaleString(long)} – ${
+    to?.toLocaleString(from.hasSame(to, "day") ? DateTime.TIME_SIMPLE : long) ??
+    "open"
+  }`;
+}
 
 /** Everything that is wrong with one entry, with ways to solve it. */
 export function FixDialog({
@@ -18,46 +30,33 @@ export function FixDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog open={true} onClose={onClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <Dialog.Panel className="w-full max-w-sm space-y-3 rounded bg-white p-4 dark:bg-stone-800">
-            <Dialog.Title as="h3" className="text-lg font-bold">
-              {entry.label}
-            </Dialog.Title>
-            <p className="text-sm">
-              {new Date(entry.start).toLocaleString()} –{" "}
-              {entry.end ? new Date(entry.end).toLocaleString() : "open"}
-            </p>
-            {issues.map((issue, i) => (
-              <div key={i} className="space-y-2">
-                <p>{describeIssue(issue, entry.id, labelOf)}</p>
-                {getFixes(issue).map((fix) => (
-                  <button
-                    key={fix.kind + fix.entry.id}
-                    className="entries-page-entry-btn w-full p-2 text-start"
-                    onClick={() => {
-                      applyFix(fix);
-                      if (issues.length === 1) onClose();
-                    }}
-                  >
-                    {describeFix(fix)}
-                  </button>
-                ))}
-              </div>
-            ))}
-            <div className="flex justify-between">
-              <button className="btn btn-sm" onClick={onClose}>
-                Cancel
-              </button>
-              <button className="btn btn-sm" onClick={onEdit}>
-                Edit entry
-              </button>
-            </div>
-          </Dialog.Panel>
+    <Modal title={entry.label} onClose={onClose}>
+      <p className="text-sm">{showTimes(entry)}</p>
+      {issues.map((issue, i) => (
+        <div key={i} className="space-y-2">
+          <p>{describeIssue(issue, entry.id, labelOf)}</p>
+          {getFixes(issue).map((fix) => (
+            <button
+              key={fix.kind + fix.entry.id}
+              className="btn h-auto min-h-12 w-full justify-start py-2 text-start leading-snug"
+              onClick={() => {
+                applyFix(fix);
+                if (issues.length === 1) onClose();
+              }}
+            >
+              {describeFix(fix)}
+            </button>
+          ))}
         </div>
+      ))}
+      <div className="flex gap-2 border-t border-[--chart-line] pt-4">
+        <button className="btn btn-ghost flex-1" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="btn btn-ghost flex-1" onClick={onEdit}>
+          Edit entry
+        </button>
       </div>
-    </Dialog>
+    </Modal>
   );
 }

@@ -147,7 +147,7 @@ function TaskInput({
         onChange={(ev) => onChange(ev.target.value)}
       />
       <button
-        className="btn btn-neutral"
+        className="btn btn-primary"
         aria-label="Start"
         disabled={!label.trim()}
       >
@@ -215,7 +215,7 @@ function NeverStopped() {
   );
   if (!count) return null;
   return (
-    <p className="px-3 py-1 text-sm">
+    <p className="px-4 pt-3 text-sm">
       {count === 1
         ? "An older timer was never stopped."
         : `${count} older timers were never stopped.`}{" "}

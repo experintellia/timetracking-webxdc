@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Page } from "../../components/Page";
 import {
   getAccountLinks,
   linkAccount,
@@ -7,9 +7,9 @@ import {
   setNameAfterwards,
   useStore,
 } from "../../store";
+import { isWebsite } from "../../util";
 
 export function OptionsPage() {
-  const navigate = useNavigate();
   const nameAfterwards = useStore((state) => state.nameAfterwards);
 
   const [hide_track_page_stats, internal_set_hide_track_page_stats] = useState(
@@ -21,65 +21,83 @@ export function OptionsPage() {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <button className="w-full p-2 text-start" onClick={() => navigate(-1)}>
-        &lt; Back
-      </button>
-      <hr />
-      <div className="overflow-y-scroll">
-        <h1 className="px-2 py-1 text-2xl">Options</h1>
-        <div className="px-2">
-          <label className="label cursor-pointer">
-            <span className="label-text">Hide Stats Summary on Track Page</span>
-            <input
-              type="checkbox"
-              checked={hide_track_page_stats}
-              onChange={() => setHideTrackPageStats(!hide_track_page_stats)}
-            />
-          </label>
-          <label className="label cursor-pointer">
-            <span className="label-text pr-3">
-              Name tasks afterwards
-              <br />
-              <span className="text-sm opacity-70">
-                Instead of starting a timer, you say what you did when you are
-                done. This applies to you on all your devices.
-              </span>
-            </span>
-            <input
-              type="checkbox"
-              checked={nameAfterwards}
-              onChange={() => setNameAfterwards(!nameAfterwards)}
-            />
-          </label>
+    <Page title="Options">
+      <Option
+        title="Name tasks afterwards"
+        hint="Instead of starting a timer, you say what you did when you are done. This applies to you on all your devices."
+        checked={nameAfterwards}
+        onChange={() => setNameAfterwards(!nameAfterwards)}
+      />
+      <Option
+        title="Hide the totals"
+        hint="Leaves out the time of today and this week on Track, only on this device."
+        checked={hide_track_page_stats}
+        onChange={() => setHideTrackPageStats(!hide_track_page_stats)}
+      />
+      {!isWebsite && (
+        <>
           <DocumentTitleOption />
           <LinkedAccounts />
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </Page>
+  );
+}
+
+function Option({
+  title,
+  hint,
+  checked,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label className="flex items-center gap-4 border-b border-[--chart-line] py-4">
+      <span className="grow">
+        <span className="font-semibold">{title}</span>
+        <span className="block text-sm text-[--chart-muted]">{hint}</span>
+      </span>
+      <input
+        type="checkbox"
+        className="toggle shrink-0"
+        checked={checked}
+        onChange={onChange}
+      />
+    </label>
   );
 }
 
 function DocumentTitleOption() {
-  const currentDocumentTitle = useStore((state) => state.documentTitle);
-  const [title, setTitle] = useState(currentDocumentTitle);
-
-  const updateTitle = () => {
-    setDocumentTitle(title);
-  };
+  const saved = useStore((state) => state.documentTitle);
+  const [title, setTitle] = useState(saved);
   return (
-    <label className="label cursor-pointer">
-      <span className="label-text">Document Title</span>
-      <input
-        className="mx-3 min-w-0 flex-grow"
-        type="text"
-        value={title}
-        onChange={(ev) => setTitle(ev.target.value)}
-      />
-      <button className="btn" onClick={updateTitle}>
-        Update Title
-      </button>
-    </label>
+    <form
+      className="border-b border-[--chart-line] py-4"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        setDocumentTitle(title);
+      }}
+    >
+      <label>
+        <span className="font-semibold">Name of this time tracker</span>
+        <span className="block pb-2 text-sm text-[--chart-muted]">
+          The chat shows it, so you can tell several of them apart.
+        </span>
+        <input
+          className="input input-bordered w-full"
+          type="text"
+          value={title}
+          onChange={(ev) => setTitle(ev.target.value)}
+        />
+      </label>
+      {title !== saved && (
+        <button className="btn btn-primary mt-2 w-full">Save name</button>
+      )}
+    </form>
   );
 }
 
@@ -105,8 +123,8 @@ function LinkedAccounts() {
 
   return (
     // open when an answer is needed
-    <details className="p-1" open={requests.length > 0}>
-      <summary className="label-text cursor-pointer">
+    <details className="py-4" open={requests.length > 0}>
+      <summary className="cursor-pointer font-semibold">
         Advanced: my other accounts
       </summary>
       <p className="py-2 text-sm">

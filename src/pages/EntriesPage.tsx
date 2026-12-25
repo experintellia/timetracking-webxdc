@@ -12,7 +12,7 @@ import {
   useVirtualizer,
   Range,
 } from "@tanstack/react-virtual";
-import { DateTime, Duration, Interval } from "luxon";
+import { DateTime } from "luxon";
 import {
   useEffect,
   useRef,
@@ -27,6 +27,7 @@ import { useStore, TaskEntry, endEntry } from "../store";
 import { dayOf, perDay } from "../core";
 import { useProjectColor } from "../components/projectColor";
 import { TaskLabel } from "../components/TaskLabel";
+import { useNow } from "../useNow";
 import { formatDuration } from "../util";
 import { describeIssue, issuesByEntry, labelLookup } from "../issues";
 import { FixDialog } from "../components/FixDialog";
@@ -198,7 +199,7 @@ export function EntriesPage() {
                         ) : (
                           <EyeIcon className="icon" />
                         )}
-                        {showDeleted ? "Hide Deleted" : "Show Deleted"}
+                        {showDeleted ? "Hide deleted" : "Show deleted"}
                       </button>
                       <button
                         onClick={() => {
@@ -212,12 +213,12 @@ export function EntriesPage() {
                           <EyeIcon className="icon" />
                         )}
 
-                        {showBreaks ? "Hide Breaks" : "Show Breaks"}
+                        {showBreaks ? "Hide breaks" : "Show breaks"}
                       </button>
                       {isMe && (
                         <button onClick={() => navigate("/entries/create")}>
                           <PlusIcon className="icon" />
-                          Manually Create Entry
+                          Add an entry
                         </button>
                       )}
                     </div>
@@ -249,9 +250,11 @@ export function EntriesPage() {
         className="h-full w-full flex-grow overflow-auto overscroll-auto entries-page-entries"
       >
         {entries.length === 0 && (
-          <div className="w-full h-full flex flex-col justify-center">
-            <div className="text-center">No Entries yet</div>
-          </div>
+          <p className="flex h-full items-center justify-center p-8 text-center text-[--chart-muted]">
+            {raw_entries.some((e) => !e.deleted)
+              ? "Nothing to show"
+              : "No entries yet. They appear here once you track something."}
+          </p>
         )}
         {entries.length !== 0 && (
           <div
@@ -268,14 +271,6 @@ export function EntriesPage() {
                   key={virtualRow.key}
                   data-index={virtualRow.index}
                   ref={rowVirtualizer.measureElement}
-                  className={
-                    entry.type === EntryType.Daymarker
-                      ? " bg-gray-300 dark:bg-gray-800"
-                      : ""
-                    //  virtualRow.index % 2
-                    // ? "bg-slate-100 dark:bg-slate-500"
-                    // : "bg-slate-200 dark:bg-slate-600"
-                  }
                   style={{
                     ...(isSticky(virtualRow.index)
                       ? {
@@ -351,7 +346,9 @@ function DayMarker({ ts, ms = 0 }: { ts: number; ms?: number }) {
           weekday: "long",
           day: "numeric",
           month: "long",
-          year: "numeric",
+          ...(!DateTime.fromMillis(ts).hasSame(DateTime.now(), "year") && {
+            year: "numeric",
+          }),
         })}
       </span>
       {ms > 0 && (
@@ -466,46 +463,5 @@ function Entry({
 }
 
 function UpdatingDurationSince({ startTS }: { startTS: number }) {
-  const [text, setText] = useState("??:??:??");
-
-  useEffect(() => {
-    const start = DateTime.fromMillis(startTS);
-    const update = () => {
-      let duration = Interval.fromDateTimes(start, DateTime.now()).toDuration();
-      setText(durationToHumanShort(duration));
-    };
-    update();
-    const interval = setInterval(update, 1000);
-    return () => clearInterval(interval);
-  }, [startTS]);
-
-  return <>{text}</>;
-}
-
-export function EntryModal({ entry }: any) {
-  return <div>Entry: {JSON.stringify(entry)}</div>;
-}
-
-function durationToHumanShort(duration: Duration) {
-  const { hours, minutes, seconds } = duration.shiftTo(
-    "hours",
-    "minutes",
-    "seconds",
-  );
-
-  let result = "";
-
-  if (hours) {
-    result += `${hours} h `;
-  }
-
-  if (minutes) {
-    result += `${minutes} min `;
-  }
-
-  if (seconds && !hours && !minutes) {
-    result += `${Math.floor(seconds)}s`;
-  }
-
-  return result;
+  return <>{formatDuration(useNow() - startTS)}</>;
 }

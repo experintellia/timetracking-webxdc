@@ -1,9 +1,8 @@
 import { Suspense } from "react";
-import { useNavigate } from "react-router-dom";
+import { Page } from "../../components/Page";
 import { wrapPromise } from "../../util";
 
 export function CreditsPage() {
-  const navigate = useNavigate();
   const devmode = () => {
     const devmode = localStorage.getItem("devmode") === "true" || false;
     localStorage.setItem("devmode", String(!devmode));
@@ -11,44 +10,33 @@ export function CreditsPage() {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <button className="w-full p-2 text-start" onClick={() => navigate(-1)}>
-        &lt; Back
+    <Page title="Credits">
+      <p>This webxdc app was made by:</p>
+      <ul className="list-disc pl-5">
+        <li className="font-bold">Simon Laux</li>
+        <li className="font-bold">WofWca</li>
+        <li className="text-[--chart-muted]">
+          and maybe You? If you want to see your name here, please contribute on
+          github
+        </li>
+      </ul>
+      <h2 className="pb-1 pt-5 text-lg font-bold">Packages</h2>
+      <p>
+        This project makes use of the following packages, thanks to all projects
+        that we used:
+      </p>
+      <Suspense fallback={<>Loading</>}>
+        <Licenses />
+      </Suspense>
+      <h2 className="pb-1 pt-5 text-lg font-bold">Developer mode</h2>
+      <p>
+        If you are a developer and want to debug this app or enable highly
+        experimental features you can enable the special developer mode.
+      </p>
+      <button className="btn mt-3" onClick={devmode}>
+        Toggle Devmode (reloads app)
       </button>
-      <hr />
-      <div className="overflow-y-scroll">
-        <h1 className="px-2 py-1 text-2xl">Credits</h1>
-        <div className="px-2">
-          <p>This webxdc app was made by:</p>
-          <ul className="mx-2 list-inside">
-            <li className="list-disc font-bold">Simon Laux</li>
-            <li className="list-disc font-bold">WofWca</li>
-            <li className="list-disc font-thin">
-              and maybe You? If you want to see your name here, please
-              contribute on github
-            </li>
-          </ul>
-          <h1 className="text-xl">
-            This project makes use of the following dependencies
-          </h1>
-          <p>
-            This project makes use of the following packages, thanks to all
-            projects that we used:
-          </p>
-          <Suspense fallback={<>Loading</>}>
-            <Licenses />
-          </Suspense>
-          <h1 className="text-xl">Developer Mode</h1>
-          <p>
-            If you are a developer and want to debug this app or enable highly
-            experimental features you can enable the special developer mode.
-          </p>
-          <button className="basic-btn" onClick={devmode}>
-            Toggle Devmode (reloads app)
-          </button>
-        </div>
-      </div>
-    </div>
+    </Page>
   );
 }
 
