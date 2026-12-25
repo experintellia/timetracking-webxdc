@@ -272,6 +272,25 @@ export function slices(
   return out;
 }
 
+/** For each slice, how much of its time is in each of the periods, see `timeIn`. */
+export function slicesIn(
+  work: Work[],
+  slices: Slice[],
+  project: string,
+  periods: Period[],
+): number[][] {
+  const depth = project === "" ? 0 : levels(project).length;
+  const known = new Map(slices.map(({ path }, i) => [path, i]));
+  const rest = known.get(undefined);
+  const lists: Work[][] = slices.map(() => []);
+  for (const w of work) {
+    if (!isIn(w.label, project)) continue;
+    const i = known.get(levels(w.label)[depth] ?? project) ?? rest;
+    if (i !== undefined) lists[i]!.push(w);
+  }
+  return lists.map((list) => timeIn(list, periods));
+}
+
 // ---- goals -------------------------------------------------------------------------
 
 /**

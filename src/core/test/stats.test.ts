@@ -11,6 +11,7 @@ import {
   parts,
   periodOf,
   slices,
+  slicesIn,
   split,
   suggest,
   summary,
@@ -223,6 +224,39 @@ test("a calendar stays inside the day when the clocks change", () => {
     );
     expect(evening![0]).toMatchObject({ top: 23 * 60, minutes: 60 });
   }
+});
+
+test("the slices of each bar add up to the bar", () => {
+  const w = work(
+    Array.from({ length: 200 }, (_, i): [string, number] => [
+      `p${(i * 7) % 11}: task ${i % 3}`,
+      1 + ((i * 5) % 4),
+    ]),
+  );
+  const pie = slices(split(w), colorsOf(w));
+  const period = { from: w[0]!.start, to: last(w)!.end };
+  const days = parts(period, "day");
+  const stacks = slicesIn(w, pie, "", days);
+  expect(stacks.map((s) => s.reduce((a, b) => a + b))).toEqual(
+    pie.map(({ ms }) => ms),
+  );
+  expect(days.map((_, i) => stacks.reduce((a, s) => a + s[i]!, 0))).toEqual(
+    timeIn(w, days),
+  );
+});
+
+test("slices of a project with time of its own", () => {
+  const w = work([
+    ["web", 1],
+    ["web: build", 2],
+    ["other", 4],
+    ["web: build: deep", 3],
+  ]);
+  const inside = w.filter(({ label }) => isIn(label, "web"));
+  const pie = slices(split(inside, "web"), colorsOf(w, "web"));
+  const all = [{ from: w[0]!.start, to: last(w)!.end }];
+  expect(pie.map(({ name }) => name)).toEqual(["build", "web"]);
+  expect(slicesIn(w, pie, "web", all)).toEqual([[5 * HOUR], [HOUR]]);
 });
 
 test("a pie has the biggest slices and one for the rest", () => {

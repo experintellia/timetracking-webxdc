@@ -37,6 +37,7 @@ import {
   perDay,
   periodOf,
   slices,
+  slicesIn,
   split,
   summary,
   timeIn,
@@ -103,20 +104,23 @@ export function StatisticsPage() {
     () => allWork.filter((w) => isIn(w.label, project)),
     [allWork, project],
   );
-  const { work, items, pie, numbers, bars, times, hours } = useMemo(() => {
-    const work = inPeriod(projectWork, { from, to });
-    const items = split(work, project);
-    const bars = parts({ from, to }, unit);
-    return {
-      work,
-      items,
-      pie: slices(items, colorsOf(projectWork, project)),
-      numbers: summary(work, perDay(work)),
-      bars,
-      times: timeIn(work, bars),
-      hours: timeOfDay(work),
-    };
-  }, [projectWork, project, from, to, unit]);
+  const { work, items, pie, stacks, numbers, bars, times, hours } =
+    useMemo(() => {
+      const work = inPeriod(projectWork, { from, to });
+      const items = split(work, project);
+      const bars = parts({ from, to }, unit);
+      const pie = slices(items, colorsOf(projectWork, project));
+      return {
+        work,
+        items,
+        pie,
+        stacks: slicesIn(work, pie, project, bars),
+        numbers: summary(work, perDay(work)),
+        bars,
+        times: timeIn(work, bars),
+        hours: timeOfDay(work),
+      };
+    }, [projectWork, project, from, to, unit]);
   const [selectedSlice, setSelectedSlice] = useState<number | null>(null);
   // also when the back button changes what is shown
   useEffect(() => {
@@ -183,7 +187,10 @@ export function StatisticsPage() {
       period: periodName,
       total: formatDuration(numbers.ms),
       details,
-      bars: choice === "day" ? undefined : { bars, times, unit },
+      bars:
+        choice === "day"
+          ? undefined
+          : { bars, times, unit, stacks, slices: pie },
       slices: pie.length > 1 ? pie : undefined,
       year:
         choice === "year"
@@ -353,6 +360,9 @@ export function StatisticsPage() {
               <Bars
                 bars={bars}
                 times={times}
+                stacks={stacks}
+                slices={pie}
+                selectedSlice={selectedSlice}
                 unit={unit}
                 selected={selectedBar}
                 onSelect={setSelectedBar}

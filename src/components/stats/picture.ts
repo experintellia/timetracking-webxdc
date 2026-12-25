@@ -21,7 +21,14 @@ export type Picture = {
   period: string;
   total: string;
   details: string;
-  bars?: { bars: Period[]; times: number[]; unit: Unit };
+  bars?: {
+    bars: Period[];
+    times: number[];
+    unit: Unit;
+    /** the times of each slice */
+    stacks: number[][];
+    slices: Slice[];
+  };
   slices?: Slice[];
   /** days of a whole year, for the heat map */
   year?: { days: Period[]; work: Work[] };
@@ -68,7 +75,13 @@ function heading(picture: Picture): Section {
   };
 }
 
-function columns({ bars, times, unit }: NonNullable<Picture["bars"]>): Section {
+function columns({
+  bars,
+  times,
+  unit,
+  stacks,
+  slices,
+}: NonNullable<Picture["bars"]>): Section {
   const HEIGHT = 300;
   const LEFT = 90;
   return {
@@ -89,18 +102,31 @@ function columns({ bars, times, unit }: NonNullable<Picture["bars"]>): Section {
       const step = (INNER - LEFT) / bars.length;
       const width = Math.min(70, step - 6);
       const labels = barLabels(bars, unit);
-      ctx.fillStyle = color("var(--chart-1)");
       times.forEach((ms, i) => {
         if (!ms) return;
         const height = Math.max(4, (ms / HOUR / top) * HEIGHT);
         const x = MARGIN + LEFT + i * step + (step - width) / 2;
         const radius = Math.min(8, height, width / 2);
+        ctx.save();
         ctx.beginPath();
         ctx.moveTo(x, bottom);
         ctx.arcTo(x, bottom - height, x + width, bottom - height, radius);
         ctx.arcTo(x + width, bottom - height, x + width, bottom, radius);
         ctx.lineTo(x + width, bottom);
-        ctx.fill();
+        ctx.clip();
+        let from = bottom;
+        slices.forEach((slice, s) => {
+          const part = (stacks[s][i] / ms) * height;
+          if (!part) return;
+          ctx.fillStyle = color("var(--chart-surface)");
+          ctx.fillRect(x, from - part, width, part);
+          ctx.fillStyle = color(colorOf(slice.color));
+          // a thin line between two of them
+          const gap = from < bottom ? Math.min(2, part / 2) : 0;
+          ctx.fillRect(x, from - part, width, part - gap);
+          from -= part;
+        });
+        ctx.restore();
       });
       labels.forEach((label, i) =>
         text(label, MARGIN + LEFT + (i + 0.5) * step, bottom + 40, 26, {
