@@ -95,6 +95,18 @@ test("a timer that was forgotten over night", async () => {
   await phone.sees(/night shift[\s\S]*4\sh/);
 });
 
+test("asking when a new timer stopped does not go to the time field", async () => {
+  const phone = await chat.join("sam@x");
+  // too short for any of the suggested times
+  await phone.start("just started");
+  await phone.click("Forgot to stop?");
+  await phone.sees("When did you stop?");
+  // iPhones open the date picker as soon as the field gets the focus
+  await expect
+    .poll(() => phone.page.evaluate(() => document.activeElement?.textContent))
+    .toBe("When did you stop?");
+});
+
 test("problems are fixed with one tap", async () => {
   const phone = await chat.join("sam@x");
   await phone.import([
