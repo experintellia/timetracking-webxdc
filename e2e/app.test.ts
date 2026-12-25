@@ -328,3 +328,61 @@ test("the app stays in the space above the keyboard", async () => {
   await keyboard(0);
   expect(await bottomOf('[role="dialog"] .overflow-y-auto')).toBe(760);
 });
+
+test("swiping goes to another period", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.import([entry("1", "website", 5, 1), entry("2", "old", 9000, 1)]);
+  await phone.click("Statistics");
+  await phone.choose("period", "year");
+  const year = new Date().getFullYear();
+  await phone.sees(`${year}`);
+
+  const cdp = await phone.page.createCDPSession();
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const swipe = async (from: [number, number], to: [number, number]) => {
+    const touch = (type: "touchStart" | "touchMove", x: number, y: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y }] });
+    await touch("touchStart", ...from);
+    for (let i = 1; i <= 5; i++)
+      await touch(
+        "touchMove",
+        from[0] + ((to[0] - from[0]) * i) / 5,
+        from[1] + ((to[1] - from[1]) * i) / 5,
+      );
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  };
+  const shown = () =>
+    phone.page.evaluate(
+      () =>
+        document.querySelector('button[aria-label="earlier"]')!
+          .nextElementSibling!.textContent,
+    );
+
+  // there is nothing after today
+  await swipe([300, 120], [100, 125]);
+  expect(await shown()).toBe(`${year}`);
+  await swipe([100, 120], [300, 125]);
+  await expect.poll(shown).toBe(`${year - 1}`);
+  // scrolling down, a short move, and one from the edge of the screen
+  await swipe([200, 400], [110, 200]);
+  await swipe([200, 120], [160, 120]);
+  await swipe([5, 120], [200, 120]);
+  expect(await shown()).toBe(`${year - 1}`);
+  await swipe([300, 120], [100, 125]);
+  await expect.poll(shown).toBe(`${year}`);
+
+  // the days of a year have their own scrolling
+  const box = await phone.page.evaluate(() => {
+    const heatmap = document.querySelector(".overflow-x-auto")!;
+    heatmap.scrollIntoView({ block: "center" });
+    const { top, height } = heatmap.getBoundingClientRect();
+    return { y: top + height / 2, scrolls: heatmap.scrollWidth > 390 };
+  });
+  expect(box.scrolls).toBe(true);
+  await swipe([100, box.y], [300, box.y]);
+  await new Promise((done) => setTimeout(done, 300));
+  expect(await shown()).toBe(`${year}`);
+});

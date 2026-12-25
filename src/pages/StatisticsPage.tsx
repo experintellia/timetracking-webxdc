@@ -39,6 +39,7 @@ import {
 import { RenameDialog } from "../components/stats/RenameDialog";
 import { export_picture, export_table } from "../imex";
 import { getSpans, useStore } from "../store";
+import { useSwipe } from "../useSwipe";
 import { formatDuration } from "../util";
 
 /** What is shown is kept in the address, so that the back button works. */
@@ -123,6 +124,25 @@ export function StatisticsPage() {
   const slice = selectedSlice === null ? undefined : pie[selectedSlice];
 
   const canStep = choice !== "all" && choice !== "custom";
+  const canGoLater = canStep && to <= now;
+  const goEarlier = () =>
+    canStep && change({ at: String(periodOf(choice, from, -1).from) });
+  const goLater = () => canGoLater && change({ at: String(to) });
+  const swipe = useSwipe((direction) => {
+    const later = direction === "left";
+    if (!(later ? canGoLater : canStep)) return;
+    if (later) goLater();
+    else goEarlier();
+    // the new period comes in from the side it was on
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      top.current?.animate?.(
+        [
+          { transform: `translateX(${later ? 30 : -30}%)`, opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 180, easing: "ease-out" },
+      );
+  });
   const selected = selectedBar === null ? undefined : bars[selectedBar];
 
   const entryCount = `${numbers.entries} ${numbers.entries === 1 ? "entry" : "entries"}`;
@@ -167,7 +187,7 @@ export function StatisticsPage() {
   };
 
   return (
-    <div ref={top} className="flex flex-col pb-4">
+    <div ref={top} className="flex min-h-full flex-col pb-4" {...swipe}>
       <div className="flex items-center gap-2 p-2">
         <select
           aria-label="period"
@@ -193,9 +213,7 @@ export function StatisticsPage() {
           <button
             aria-label="earlier"
             className="btn btn-square btn-sm"
-            onClick={() =>
-              change({ at: String(periodOf(choice, from, -1).from) })
-            }
+            onClick={goEarlier}
           >
             <ChevronLeftIcon className="w-5" />
           </button>
@@ -222,8 +240,8 @@ export function StatisticsPage() {
           <button
             aria-label="later"
             className="btn btn-square btn-sm"
-            disabled={to > now}
-            onClick={() => change({ at: String(to) })}
+            disabled={!canGoLater}
+            onClick={goLater}
           >
             <ChevronRightIcon className="w-5" />
           </button>
