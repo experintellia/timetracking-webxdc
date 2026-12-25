@@ -285,3 +285,46 @@ test("two accounts of one person", async () => {
   await work.sees("private task");
   expect(await work.text()).not.toContain("Showing");
 });
+
+test("the app stays in the space above the keyboard", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.import(
+    Array.from({ length: 30 }, (_, i) => entry(`${i}`, `task ${i}`, 40 + i, 1)),
+  );
+  await phone.click("Track");
+  await phone.start("running");
+  await phone.sees(/running\s+0:00:\d\d/);
+
+  // Chrome shows no keyboard here, so this is what an iPhone would report.
+  const keyboard = (height: number) =>
+    phone.page.evaluate((height) => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, "height", {
+        configurable: true,
+        get: () => window.innerHeight - height,
+      });
+      viewport.dispatchEvent(new Event("resize"));
+    }, height);
+  const bottomOf = (selector: string) =>
+    phone.page.evaluate(
+      (s) => document.querySelector(s)!.getBoundingClientRect().bottom,
+      selector,
+    );
+  const input = 'input[aria-label="What are you working on?"]';
+
+  expect(await bottomOf(".btm-nav")).toBe(760);
+  await phone.page.focus(input);
+  await keyboard(330);
+  expect(await bottomOf(".btm-nav")).toBe(430);
+  expect(await bottomOf(input)).toBeLessThan(430 - 64);
+  await keyboard(0);
+  expect(await bottomOf(".btm-nav")).toBe(760);
+
+  // a dialog also fits
+  await phone.click("Forgot to stop?");
+  await phone.sees("When did you stop?");
+  await keyboard(330);
+  expect(await bottomOf('[role="dialog"] .overflow-y-auto')).toBe(430);
+  await keyboard(0);
+  expect(await bottomOf('[role="dialog"] .overflow-y-auto')).toBe(760);
+});
