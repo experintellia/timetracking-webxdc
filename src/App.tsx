@@ -49,7 +49,7 @@ function App() {
           <div className="indicator">
             {issueCount > 0 && (
               <span
-                className="badge indicator-item badge-error badge-sm"
+                className="badge indicator-item badge-sm border-0 bg-red-700 font-bold text-white"
                 aria-label={`${issueCount} to check`}
               >
                 {issueCount}

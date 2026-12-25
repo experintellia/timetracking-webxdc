@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import {
   calendar,
   cleanLabel,
+  colorsOf,
   goalFor,
   goalProgress,
   inPeriod,
@@ -229,7 +230,8 @@ test("a pie has the biggest slices and one for the rest", () => {
     Array.from({ length: 12 }, (_, i) => [`p${i}`, 20 - i] as [string, number]),
   );
   const items = split(w);
-  const pie = slices(items, items);
+  const wanted = new Map(items.map(({ path }, i) => [path, i % 8]));
+  const pie = slices(items, wanted);
   expect(pie.map((s) => s.name)).toEqual([
     ...["p0", "p1", "p2", "p3", "p4", "p5", "p6"],
     "5 others",
@@ -237,25 +239,41 @@ test("a pie has the biggest slices and one for the rest", () => {
   expect(pie.map((s) => s.color)).toEqual([0, 1, 2, 3, 4, 5, 6, -1]);
   expect(pie.reduce((sum, s) => sum + s.ms, 0)).toBe(summary(w, new Map()).ms);
   // eight items need no rest
-  expect(last(slices(items.slice(0, 8), items))?.name).toBe("p7");
+  expect(last(slices(items.slice(0, 8), wanted))?.name).toBe("p7");
 });
 
-test("a project keeps its colour when others are missing", () => {
-  const items = split(
-    work(
-      Array.from(
-        { length: 12 },
-        (_, i) => [`p${i}`, 20 - i] as [string, number],
-      ),
-    ),
+test("a project keeps its colour while others grow or are missing", () => {
+  const w = work(
+    Array.from({ length: 12 }, (_, i) => [`p${i}`, 1 + i] as [string, number]),
   );
-  const some = [items[2]!, items[4]!, items[11]!, items[10]!];
-  const colors = slices(some, items).map((s) => [s.name, s.color]);
-  expect(colors).toEqual([
-    ["p2", 2],
+  const colors = colorsOf(w);
+  // in the order of first use, not of size
+  expect([...colors.values()]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3]);
+  expect(colorsOf([...w, ...work([["p0", 500]])])).toEqual(colors);
+
+  const some = split(w).filter(({ path }) =>
+    ["p2", "p4", "p10", "p11"].includes(path),
+  );
+  expect(slices(some, colors).map((s) => [s.name, s.color])).toEqual([
+    ["p11", 3],
+    ["p10", 2],
     ["p4", 4],
-    ["p10", 0],
-    ["p11", 1],
+    // p10 is bigger and has its colour here
+    ["p2", 0],
+  ]);
+});
+
+test("the parts of a project have their own colours", () => {
+  const w = work([
+    ["a: x", 1],
+    ["b", 1],
+    ["a: y: z", 1],
+    ["a", 1],
+  ]);
+  expect([...colorsOf(w, "a")]).toEqual([
+    ["a: x", 0],
+    ["a: y", 1],
+    ["a", 2],
   ]);
 });
 

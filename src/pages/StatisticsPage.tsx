@@ -22,6 +22,7 @@ import {
 } from "../components/stats/period";
 import {
   clockTime,
+  colorsOf,
   dayOf,
   inPeriod,
   isIn,
@@ -103,7 +104,7 @@ export function StatisticsPage() {
     return {
       work,
       items,
-      pie: slices(items, split(projectWork, project)),
+      pie: slices(items, colorsOf(projectWork, project)),
       numbers: summary(work, perDay(work)),
       bars,
       times: timeIn(work, bars),

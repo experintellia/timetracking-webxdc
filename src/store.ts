@@ -3,6 +3,7 @@ import { getMonthsOfEntry } from "./entryMaths";
 import {
   connect,
   cleanLabel,
+  colorsOf,
   countOnce,
   fixesFor,
   type Entry,
@@ -57,6 +58,8 @@ interface Store {
   /** The time that counts up to now, without breaks. Shared time counts once, so
    * an entry can be shorter here than in `entries`, or have several parts. */
   work: Work[];
+  /** the colour of each project, see `colorsOf` */
+  colors: Map<string, number>;
   /** hours per month by project, "" is for everything */
   goals: Map<string, number>;
   /** what needs a look */
@@ -80,6 +83,7 @@ export const useStore = create<Store>((set) => ({
   isMe: true,
   entries: [],
   work: [],
+  colors: new Map(),
   goals: new Map(),
   issues: [],
   labels: [],
@@ -134,6 +138,7 @@ export function viewOf(tracker: Tracker, person: string, now: number) {
     entries,
     running,
     work,
+    colors: colorsOf(work),
     goals: tracker.goals(person),
     issues: tracker.issues(person, now),
     labels: [...labels]

@@ -11,7 +11,7 @@ export function Totals() {
   const [today] = timeIn(work, [periodOf("day", now)]);
   const [week] = timeIn(work, [periodOf("week", now)]);
   return (
-    <div className="flex justify-between gap-2 px-3 pt-3 text-sm tabular-nums">
+    <div className="flex justify-between gap-2 px-4 pt-4 text-sm tabular-nums">
       <span className="font-medium">Today {formatDuration(today)}</span>
       <span>This week {formatDuration(week)}</span>
     </div>

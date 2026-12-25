@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { ForgotToStopDialog } from "../components/ForgotToStopDialog";
 import { LabelSuggestions } from "../components/LabelSuggestions";
 import { NameAfterwards } from "../components/NameAfterwards";
+import { useProjectColor } from "../components/projectColor";
 import { TaskLabel } from "../components/TaskLabel";
 import { Totals } from "../components/Totals";
 import { inPeriod, periodOf } from "../core";
@@ -32,6 +33,7 @@ export function TrackPage() {
 function BigTimer() {
   const running = useStore((s) => s.running);
   const hasTasks = useStore((s) => s.labels.length > 0);
+  const colorOf = useProjectColor();
   const [label, setLabel] = useState("");
 
   const start = (text: string) => {
@@ -51,38 +53,51 @@ function BigTimer() {
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 grow overflow-y-auto overscroll-contain">
-        <Totals />
         {running ? (
-          // while something new is typed, the keyboard needs the space
-          <RunningTimer key={running.id} entry={running} small={label !== ""} />
-        ) : (
-          <div className="space-y-3 p-3">
-            {!hasTasks && (
-              <>
-                <h1 className="text-3xl font-bold">Start your first task</h1>
-                <p>
-                  Type what you are working on and press play. When you switch,
-                  start the next task, and the last one stops by itself.
-                </p>
-              </>
-            )}
-            <h2 className="text-xl font-medium">What are you working on?</h2>
-            {input}
-            {!hasTasks && (
-              <p>
-                Group tasks by project with a colon, as in{" "}
-                <b>garden: plant tulips</b>. A backup of an older version can be
-                imported under{" "}
-                <Link className="link" to="/more/backup">
-                  More, Backup
-                </Link>
-                .
-              </p>
-            )}
+          <div
+            className="text-white"
+            style={{ backgroundColor: colorOf(running.label).area }}
+          >
+            <Totals />
+            <RunningTimer
+              key={running.id}
+              entry={running}
+              // while something new is typed, the keyboard needs the space
+              small={label !== ""}
+            />
           </div>
+        ) : (
+          <>
+            <Totals />
+            <div className="space-y-3 p-4">
+              {!hasTasks && (
+                <>
+                  <h1 className="text-3xl font-bold">Start your first task</h1>
+                  <p>
+                    Type what you are working on and press play. When you
+                    switch, start the next task, and the last one stops by
+                    itself.
+                  </p>
+                </>
+              )}
+              <h2 className="text-xl font-medium">What are you working on?</h2>
+              {input}
+              {!hasTasks && (
+                <p>
+                  Group tasks by project with a colon, as in{" "}
+                  <b>garden: plant tulips</b>. A backup of an older version can
+                  be imported under{" "}
+                  <Link className="link" to="/more/backup">
+                    More, Backup
+                  </Link>
+                  .
+                </p>
+              )}
+            </div>
+          </>
         )}
         <NeverStopped />
-        <div className="px-3 pt-2">
+        <div className="px-4 pt-3">
           {label ? (
             <LabelSuggestions
               typed={label}
@@ -97,7 +112,9 @@ function BigTimer() {
           )}
         </div>
       </div>
-      {running && <div className="p-3">{input}</div>}
+      {running && (
+        <div className="border-t border-[--chart-line] p-3">{input}</div>
+      )}
     </div>
   );
 }
@@ -129,7 +146,11 @@ function TaskInput({
         value={label}
         onChange={(ev) => onChange(ev.target.value)}
       />
-      <button className="btn" aria-label="Start" disabled={!label.trim()}>
+      <button
+        className="btn btn-neutral"
+        aria-label="Start"
+        disabled={!label.trim()}
+      >
         <PlayIcon className="w-5" />
       </button>
     </form>
@@ -143,7 +164,7 @@ function RunningTimer({ entry, small }: { entry: TaskEntry; small: boolean }) {
 
   if (small) {
     return (
-      <div className="flex gap-2 p-3">
+      <div className="flex gap-2 px-4 py-3">
         <span className="min-w-0 grow truncate">{entry.label}</span>
         <span className="font-bold tabular-nums">{time}</span>
       </div>
@@ -153,7 +174,7 @@ function RunningTimer({ entry, small }: { entry: TaskEntry; small: boolean }) {
   const start = DateTime.fromMillis(entry.start);
   const startedToday = start.hasSame(DateTime.fromMillis(now), "day");
   return (
-    <div className="p-3">
+    <div className="px-4 pb-5 pt-6">
       <h1 className="line-clamp-2 break-words text-2xl font-bold">
         <TaskLabel label={entry.label} />
       </h1>
@@ -166,14 +187,17 @@ function RunningTimer({ entry, small }: { entry: TaskEntry; small: boolean }) {
           startedToday ? DateTime.TIME_SIMPLE : DateTime.DATETIME_MED,
         )}
       </p>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         <button
-          className="btn btn-error grow"
+          className="btn grow border-0 bg-white text-base text-gray-900 hover:bg-gray-100"
           onClick={() => endEntry(entry.id)}
         >
-          <StopIcon className="w-5" /> Stop
+          <StopIcon className="w-5 fill-current" /> Stop
         </button>
-        <button className="btn" onClick={() => setForgot(true)}>
+        <button
+          className="btn border-white bg-transparent text-white hover:border-white hover:bg-white/20"
+          onClick={() => setForgot(true)}
+        >
           Forgot to stop?
         </button>
       </div>
@@ -205,6 +229,7 @@ function NeverStopped() {
 function RecentTasks({ running }: { running?: TaskEntry }) {
   const labels = useStore((s) => s.labels);
   const work = useStore((s) => s.work);
+  const colorOf = useProjectColor();
   const timeToday = useMemo(() => {
     const times = new Map<string, number>();
     for (const { label, start, end } of inPeriod(
@@ -221,14 +246,15 @@ function RecentTasks({ running }: { running?: TaskEntry }) {
   if (!tasks.length) return null;
   return (
     <>
-      <h2 className="text-lg font-medium">
+      <h2 className="pb-1 text-lg font-bold">
         {running ? "Switch to" : "Continue"}
       </h2>
       {tasks.map(({ label }) => (
-        <div
-          key={label}
-          className="entries-page-entry flex items-center gap-2 py-1"
-        >
+        <div key={label} className="flex items-center gap-3 py-1.5">
+          <span
+            className="h-8 w-1.5 shrink-0 rounded"
+            style={{ backgroundColor: colorOf(label).mark }}
+          />
           <span className="line-clamp-2 min-w-0 grow break-words font-medium">
             <TaskLabel label={label} />
           </span>
@@ -238,11 +264,14 @@ function RecentTasks({ running }: { running?: TaskEntry }) {
             </span>
           )}
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-circle btn-sm h-11 w-11 border-0"
             aria-label={`Start ${label}`}
             onClick={() => startEntry(label)}
           >
-            <PlayIcon className="w-5" />
+            <PlayIcon
+              className="w-5 fill-current"
+              style={{ color: colorOf(label).mark }}
+            />
           </button>
         </div>
       ))}

@@ -1,10 +1,5 @@
 import {
-  PencilIcon,
-  PlayIcon,
-  PowerIcon,
   StopIcon,
-  TrashIcon,
-  ArrowUturnLeftIcon,
   ExclamationTriangleIcon,
   WrenchIcon,
   EyeIcon,
@@ -28,13 +23,11 @@ import {
 } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 
-import {
-  useStore,
-  TaskEntry,
-  markEntryAsDeleted,
-  restoreEntry,
-  endEntry,
-} from "../store";
+import { useStore, TaskEntry, endEntry } from "../store";
+import { dayOf, perDay } from "../core";
+import { useProjectColor } from "../components/projectColor";
+import { TaskLabel } from "../components/TaskLabel";
+import { formatDuration } from "../util";
 import { describeIssue, issuesByEntry, labelLookup } from "../issues";
 import { FixDialog } from "../components/FixDialog";
 import { useNavigate } from "react-router-dom";
@@ -48,6 +41,9 @@ type Daymarker = { id: string; type: EntryType.Daymarker; ts: number };
 
 export function EntriesPage() {
   const navigate = useNavigate();
+  const colorOf = useProjectColor();
+  const work = useStore((store) => store.work);
+  const dayTotals = useMemo(() => perDay(work), [work]);
   const raw_entries = useStore((store) => store.entries);
   const isMe = useStore((store) => store.isMe);
   const running = useStore((store) => store.running);
@@ -117,7 +113,7 @@ export function EntriesPage() {
   const rowVirtualizer = useVirtualizer({
     count: entries.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: (index) => (isSticky(index) ? 40 : 81),
+    estimateSize: (index) => (isSticky(index) ? 36 : 85),
     overscan: 5,
     getItemKey: (index) => entries[index].id,
     rangeExtractor: useCallback(
@@ -150,14 +146,14 @@ export function EntriesPage() {
   return (
     <div className="flex h-full w-full flex-col">
       <div>
-        <div className="flex py-1">
-          <h1
-            className={`grow pl-3 text-xl font-bold whitespace-nowrap text-ellipsis overflow-hidden`}
+        <div className="flex items-center py-2 pl-4 pr-2">
+          <h1 className="grow truncate text-2xl font-bold">Entries</h1>
+          <button
+            aria-label="menu"
+            className="p-2"
+            onClick={() => setContextMenuShown(true)}
           >
-            Entries
-          </h1>
-          <button aria-label="menu" onClick={() => setContextMenuShown(true)}>
-            <EllipsisVerticalIcon className="m-0.5 w-5" />
+            <EllipsisVerticalIcon className="w-6" />
           </button>
         </div>
         <Transition appear show={contextMenuShown} as={Fragment}>
@@ -231,10 +227,9 @@ export function EntriesPage() {
             </div>
           </Dialog>
         </Transition>
-        <hr />
         {issues.length > 0 && (
           <button
-            className="flex w-full items-center bg-amber-100 p-2 text-start text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            className="flex min-h-12 w-full items-center bg-[#ffd66b] px-4 text-start font-semibold text-gray-900"
             onClick={() => setOnlyIssues(!filterIssues)}
           >
             <ExclamationTriangleIcon className="mr-2 w-5 shrink-0" />
@@ -243,7 +238,7 @@ export function EntriesPage() {
                 ? "1 thing to check"
                 : `${issues.length} things to check`}
             </span>
-            <span className="underline">
+            <span className="font-medium underline">
               {filterIssues ? "Show all entries" : "Show only these"}
             </span>
           </button>
@@ -301,13 +296,21 @@ export function EntriesPage() {
                   }}
                 >
                   {entry.type === EntryType.Daymarker && (
-                    <DayMarker ts={entry.ts} />
+                    <DayMarker
+                      ts={entry.ts}
+                      ms={dayTotals.get(dayOf(entry.ts))}
+                    />
                   )}
                   {entry.type === EntryType.TaskEntry && (
                     <Entry
                       entry={entry}
                       canEdit={isMe}
                       isRunning={entry.id === running?.id}
+                      color={
+                        entry.is_break
+                          ? "var(--chart-rest)"
+                          : colorOf(entry.label).mark
+                      }
                       notes={issuesOf
                         .get(entry.id)
                         ?.map((issue) =>
@@ -340,11 +343,20 @@ export function EntriesPage() {
   );
 }
 
-function DayMarker({ ts }: { ts: number }) {
-  const time = DateTime.fromMillis(ts);
+function DayMarker({ ts, ms = 0 }: { ts: number; ms?: number }) {
   return (
-    <div className="p-2">
-      <b>{time.weekdayLong}</b> - {time.toLocaleString()}
+    <div className="flex justify-between gap-2 bg-gray-100 px-4 py-1.5 font-semibold dark:bg-[#2b323a]">
+      <span>
+        {DateTime.fromMillis(ts).toLocaleString({
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })}
+      </span>
+      {ms > 0 && (
+        <span className="shrink-0 tabular-nums">{formatDuration(ms)}</span>
+      )}
     </div>
   );
 }
@@ -353,6 +365,7 @@ function Entry({
   entry,
   canEdit,
   isRunning,
+  color,
   notes,
   onEdit,
   onFix,
@@ -360,207 +373,94 @@ function Entry({
   entry: TaskEntry;
   canEdit: boolean;
   isRunning: boolean;
+  /** CSS colour of its project */
+  color: string;
   /** what is wrong with it */
   notes?: string[];
   onEdit: (id: TaskEntry["id"]) => void;
   onFix: (id: TaskEntry["id"]) => void;
 }) {
-  const [showDeleteConfirmation, setShowDeleteConfirm] = useState(false);
+  const showTime = (time: number) =>
+    DateTime.fromMillis(time).toLocaleString(DateTime.TIME_SIMPLE);
+  const canFix = canEdit && notes;
+  const canStop = canEdit && isRunning;
 
-  const startTime = DateTime.fromMillis(entry.start).toLocaleString(
-    DateTime.TIME_SIMPLE,
-  );
-  const endTime = entry.end
-    ? DateTime.fromMillis(entry.end).toLocaleString(DateTime.TIME_SIMPLE)
-    : null;
-
-  let duration =
-    entry.duration !== undefined &&
-    entry.duration > 0 &&
-    durationToHumanShort(Duration.fromDurationLike(entry.duration));
-
-  const reallyDeleteEntry = () => {
-    setShowDeleteConfirm(false);
-    markEntryAsDeleted(entry.id);
-  };
-
-  const deleteEntry = () => {
-    setShowDeleteConfirm(true);
-  };
-  const stopEntry = () => {
-    endEntry(entry.id);
-  };
   return (
-    <div className={`p-1 flex entries-page-entry`}>
-      <div className="flex flex-col mr-1" style={{ minWidth: "1.5rem" }}>
-        {isRunning && (
-          <PlayIcon className="m-0.5 w-5 text-green-800 dark:text-green-400" />
-        )}
-        {entry.is_break && <PowerIcon className="m-0.5 w-5" />}
-        {entry.deleted && <TrashIcon className="m-0.5 w-5 text-red-800" />}
-        {notes && (
-          <ExclamationTriangleIcon className="m-0.5 w-5 text-amber-700 dark:text-amber-400" />
-        )}
-      </div>
-      <div className="flex flex-col flex-grow justify-between">
+    <div className="entries-page-entry">
+      <button
+        className="flex w-full gap-3 px-4 py-2 text-start"
+        disabled={!canEdit}
+        onClick={() => onEdit(entry.id)}
+      >
+        <div className="min-w-0 grow">
+          <div
+            className={`break-words ${
+              entry.deleted
+                ? "text-red-800 line-through dark:text-red-400"
+                : entry.is_break
+                  ? "opacity-70"
+                  : "font-semibold"
+            }`}
+          >
+            {entry.is_break ? (
+              `${entry.label}${entry.label === "Break" ? "" : " (break)"}`
+            ) : (
+              <TaskLabel label={entry.label} />
+            )}
+          </div>
+          {notes?.map((note) => (
+            <div
+              key={note}
+              className="text-sm text-amber-800 dark:text-amber-400"
+            >
+              {note}
+            </div>
+          ))}
+        </div>
         <div
-          className={`${entry.deleted ? "text-red-800 line-through" : ""} ${
-            isRunning ? "text-green-800 dark:text-green-400" : ""
+          className={`shrink-0 whitespace-nowrap text-end text-[0.95rem] tabular-nums ${
+            entry.deleted || entry.is_break ? "opacity-60" : ""
           }`}
         >
-          {entry.label}
-        </div>
-        {notes?.map((note) => (
-          <div
-            key={note}
-            className="text-sm text-amber-700 dark:text-amber-400"
-          >
-            {note}
+          <div>{showTime(entry.start)}</div>
+          <div className="font-bold">
+            {isRunning ? (
+              <UpdatingDurationSince startTS={entry.start} />
+            ) : (
+              !!entry.duration && formatDuration(entry.duration)
+            )}
           </div>
-        ))}
-        <div className={canEdit ? "flex flex-wrap" : "hidden"}>
-          {notes && (
+          <div className="opacity-70">
+            {entry.end ? showTime(entry.end) : isRunning ? "now" : "..."}
+          </div>
+        </div>
+        <span
+          className="w-2 shrink-0 self-stretch"
+          style={{ backgroundColor: color }}
+        />
+      </button>
+      {(canFix || canStop) && (
+        <div className="flex gap-2 px-4 pb-3">
+          {canFix && (
             <button
-              className="entries-page-entry-btn m-0.5"
+              className="btn btn-sm"
               aria-label="fix entry"
               onClick={() => onFix(entry.id)}
             >
-              <WrenchIcon className="mr-0.5 w-5" /> Fix
+              <WrenchIcon className="w-5" /> Fix
             </button>
           )}
-          {isRunning && (
+          {canStop && (
             <button
-              className="entries-page-entry-btn m-0.5"
+              className="btn btn-sm"
               aria-label="stop entry"
-              onClick={stopEntry}
+              onClick={() => endEntry(entry.id)}
             >
-              <StopIcon className="mr-0.5 w-5" /> Stop
-            </button>
-          )}
-          <button
-            className="entries-page-entry-btn m-0.5"
-            aria-label="edit entry"
-            onClick={onEdit.bind(null, entry.id)}
-          >
-            <PencilIcon className="mr-0.5 w-5" /> Edit
-          </button>
-          {!entry.deleted && (
-            <button
-              className="entries-page-entry-btn m-0.5"
-              aria-label="delete entry"
-              onClick={deleteEntry}
-            >
-              <TrashIcon className="mr-0.5 w-5" /> Delete
-            </button>
-          )}
-          {entry.deleted && (
-            <button
-              className="entries-page-entry-btn m-0.5"
-              aria-label="restore entry"
-              onClick={() => restoreEntry(entry.id)}
-            >
-              <ArrowUturnLeftIcon className="mr-0.5 w-5" /> Restore
+              <StopIcon className="w-5" /> Stop
             </button>
           )}
         </div>
-      </div>
-
-      <div
-        className={`flex shrink-0 flex-col items-end whitespace-nowrap ${
-          entry.deleted || entry.is_break
-            ? " text-gray-400 dark:text-gray-500"
-            : ""
-        }`}
-      >
-        <div>{startTime}</div>
-        <div className="border-r-4 pr-1 border-solid border-lime-400 dark:border-lime-500">
-          {duration}
-          {isRunning && <UpdatingDurationSince startTS={entry.start} />}
-        </div>
-        <div>{endTime || "..."}</div>
-      </div>
-
-      <Transition appear show={showDeleteConfirmation} as={Fragment}>
-        <Dialog
-          as="div"
-          className="relative z-10"
-          onClose={() => setShowDeleteConfirm(false)}
-        >
-          <Transition.Child
-            as={Fragment}
-            enter="ease-out duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-200"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-black bg-opacity-25" />
-          </Transition.Child>
-
-          <div className="fixed inset-0 overflow-y-auto">
-            <div className="flex min-h-full items-center justify-center p-4 text-center">
-              <Transition.Child
-                as={Fragment}
-                enter="ease-out duration-300"
-                enterFrom="opacity-0 scale-95"
-                enterTo="opacity-100 scale-100"
-                leave="ease-in duration-200"
-                leaveFrom="opacity-100 scale-100"
-                leaveTo="opacity-0 scale-95"
-              >
-                <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 text-left dark:bg-stone-800 align-middle shadow-xl transition-all">
-                  <Dialog.Title
-                    as="h3"
-                    className="text-lg font-medium leading-6"
-                  >
-                    Confirm Entry Deletion
-                  </Dialog.Title>
-                  <div className="mt-2">
-                    <p className="text-sm opacity-80">
-                      You are about to delete the following entry:
-                      <div className="inline-block rounded border border-solid border-stone-400 px-2 py-1">
-                        <div>Label: {entry.label}</div>
-                        <div>
-                          Start:{" "}
-                          {DateTime.fromMillis(entry.start).toLocaleString(
-                            DateTime.DATETIME_MED,
-                          )}
-                        </div>
-                        <div>
-                          End:{" "}
-                          {entry.end &&
-                            DateTime.fromMillis(entry.end).toLocaleString(
-                              DateTime.DATETIME_MED,
-                            )}
-                        </div>
-                        <div>Duration: {duration}</div>
-                      </div>
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex justify-between">
-                    <button
-                      type="button"
-                      className="mr-1 inline-flex justify-center rounded-md border border-transparent bg-blue-100 px-4 py-2 text-sm font-medium text-blue-900 hover:bg-blue-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-                      onClick={() => setShowDeleteConfirm(false)}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="ml-1 inline-flex justify-center rounded-md border border-transparent bg-red-100 px-4 py-2 text-sm font-medium text-red-900 hover:bg-red-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
-                      onClick={() => reallyDeleteEntry()}
-                    >
-                      Delete Entry
-                    </button>
-                  </div>
-                </Dialog.Panel>
-              </Transition.Child>
-            </div>
-          </div>
-        </Dialog>
-      </Transition>
+      )}
     </div>
   );
 }
