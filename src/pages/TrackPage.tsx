@@ -8,7 +8,7 @@ import { NameAfterwards } from "../components/NameAfterwards";
 import { useProjectColor } from "../components/projectColor";
 import { TaskLabel } from "../components/TaskLabel";
 import { Totals } from "../components/Totals";
-import { inPeriod, periodOf } from "../core";
+import { cleanLabel, inPeriod, periodOf } from "../core";
 import { endEntry, startEntry, type TaskEntry, useStore } from "../store";
 import { useNow } from "../useNow";
 import { formatDuration, formatTimer } from "../util";
@@ -38,10 +38,11 @@ function BigTimer() {
   const running = useStore((s) => s.running);
   const hasTasks = useStore((s) => s.labels.length > 0);
   const colorOf = useProjectColor();
+  const Question = hasTasks ? "h1" : "h2";
   const [label, setLabel] = useState("");
 
   const start = (text: string) => {
-    if (!text.trim()) return;
+    if (!cleanLabel(text)) return;
     startEntry(text);
     setLabel("");
   };
@@ -84,7 +85,9 @@ function BigTimer() {
                   </p>
                 </>
               )}
-              <h2 className="text-xl font-medium">What are you working on?</h2>
+              <Question className="text-xl font-medium">
+                What are you working on?
+              </Question>
               {input}
               {!hasTasks && (
                 <p>
@@ -153,7 +156,7 @@ function TaskInput({
       <button
         className="btn btn-primary"
         aria-label="Start"
-        disabled={!label.trim()}
+        disabled={!cleanLabel(label)}
       >
         <PlayIcon className="w-5" />
       </button>

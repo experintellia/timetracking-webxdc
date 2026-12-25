@@ -27,7 +27,6 @@ export function MorePage() {
         <Link
           key={to}
           to={to}
-          aria-label={title}
           className="flex min-h-14 items-center gap-3 border-t border-[--chart-line] last:border-b"
         >
           <span className="font-semibold">{title}</span>

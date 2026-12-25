@@ -224,6 +224,7 @@ export function EntriesPage() {
         <Transition appear show={contextMenuShown} as={Fragment}>
           <Dialog
             as="div"
+            aria-label="Menu"
             className="relative z-10"
             onClose={() => setContextMenuShown(false)}
           >
@@ -463,7 +464,7 @@ function Entry({
               entry.deleted
                 ? "text-red-800 line-through dark:text-red-400"
                 : entry.is_break
-                  ? "opacity-70"
+                  ? "opacity-80"
                   : "font-semibold"
             }`}
           >
@@ -484,7 +485,7 @@ function Entry({
         </div>
         <div
           className={`shrink-0 whitespace-nowrap text-end text-[0.95rem] tabular-nums ${
-            entry.deleted || entry.is_break ? "opacity-60" : ""
+            entry.deleted || entry.is_break ? "opacity-80" : ""
           }`}
         >
           <div>{showTime(entry.start)}</div>
@@ -495,7 +496,7 @@ function Entry({
               !!entry.duration && formatDuration(entry.duration)
             )}
           </div>
-          <div className="opacity-70">
+          <div className="opacity-80">
             {entry.end ? showTime(entry.end) : isRunning ? "now" : "..."}
           </div>
         </div>

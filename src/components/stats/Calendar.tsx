@@ -144,7 +144,7 @@ export function Calendar({
                   />
                   {height >= 15 && (
                     <span
-                      className={`relative block overflow-hidden break-words pl-1.5 pr-0.5 leading-tight ${single ? "text-sm" : "text-[0.625rem]"}`}
+                      className={`relative block overflow-hidden break-words pl-1.5 pr-0.5 leading-tight dark:text-white ${single ? "text-sm" : "text-[0.625rem]"}`}
                     >
                       {nameOf(block.label)}
                       {single && height >= 36 && (

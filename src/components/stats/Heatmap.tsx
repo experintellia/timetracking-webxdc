@@ -63,7 +63,7 @@ export function Heatmap({
 
   return (
     <div className="chart">
-      <div ref={scroller} className="overflow-x-auto">
+      <div ref={scroller} className="overflow-x-auto" tabIndex={0}>
         <svg
           width={width}
           height={TOP + 7 * CELL}
