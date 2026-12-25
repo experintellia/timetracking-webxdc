@@ -253,7 +253,7 @@ const fileName = (project: string, ending: string) => {
 };
 
 /** Sends the time of one person, or of one of their projects, to a chat. */
-export function export_table(
+export async function export_table(
   format: "ods" | "csv",
   rows: Parameters<typeof writeOds>[0],
   project = "",
@@ -262,7 +262,7 @@ export function export_table(
     file: {
       name: fileName(project, format),
       ...(format === "ods"
-        ? { blob: new Blob([writeOds(rows, project) as BlobPart]) }
+        ? { blob: new Blob([(await writeOds(rows, project)) as BlobPart]) }
         : { plainText: writeCsv(rows, project) }),
     },
   });
