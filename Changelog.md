@@ -31,6 +31,7 @@
 - Faster with many entries: the screens are worked out once per change instead of several times
 - Works on phones with an older browser engine (Chrome 89 or newer)
 - New look: the top of Track has the colour of the running project, and every project has the same colour everywhere
+- New app icon, still the stopwatch with a task and its start button
 - Statistics are folded up at first, and what you open stays open next time. The bars show the projects in their colours.
 - Swipe left or right in the statistics for the next or last week, month or year
 - Tap an entry to edit, delete or restore it. Going back, the list is where you left it.
