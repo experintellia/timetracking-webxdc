@@ -61,6 +61,17 @@ Package as webxdc:
 yarn build
 ```
 
+### As a website
+
+The app also runs as a normal website, for one browser and without syncing. [web/webxdc.ts](./web/webxdc.ts) does what the messenger does otherwise: it keeps the entries in the browser and downloads exports as files.
+
+```sh
+yarn dev:web
+yarn build:web
+```
+
+The second one makes the folder `dist-web`, which any web server can serve, also in a subfolder. The server needs https, or a second tab does not notice the first one.
+
 ### Making a new release
 
 Bump the version with this command (it also creates a git tag)

@@ -10,6 +10,7 @@ import {
   import_from_simons_bot_format,
 } from "../../imex";
 import { useNavigate } from "react-router-dom";
+import { isWebsite } from "../../util";
 import { AlertDialog } from "../../components/AlertDialog";
 
 export function BackupPage() {
@@ -131,8 +132,9 @@ export function BackupPage() {
             Here you can export or import backups of your Time tracking data.
           </p>
           <p>
-            This is useful when you want to update to a new version or just a
-            new instance of this xdc app that was posted in another chat.
+            {isWebsite
+              ? "Your entries are only in this browser, so export a backup now and then. You can also import it in the webxdc app."
+              : "This is useful when you want to update to a new version or just a new instance of this xdc app that was posted in another chat."}
           </p>
           <h1 className="py-1 text-xl">Import</h1>
           {people.length > 1 && (

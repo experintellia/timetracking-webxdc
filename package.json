@@ -6,12 +6,14 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "unit-tests": "vitest run --dir src",
-    "e2e": "tsc -p e2e && yarn build && vitest run --config e2e/vitest.config.ts",
-    "test": "tsc && yarn run unit-tests && yarn run check-formatting",
-    "check-formatting": "yarn prettier -c \"{src,e2e}/**\" *.html *.md *.json *.js *.ts",
-    "fix-formatting": "yarn prettier -w \"{src,e2e}/**\" *.html *.md *.json *.js *.ts",
+    "e2e": "tsc -p e2e && yarn build && yarn build:web && vitest run --config e2e/vitest.config.ts",
+    "test": "tsc && tsc -p web && yarn run unit-tests && yarn run check-formatting",
+    "check-formatting": "yarn prettier -c \"{src,e2e,web}/**\" *.html *.md *.json *.js *.ts",
+    "fix-formatting": "yarn prettier -w \"{src,e2e,web}/**\" *.html *.md *.json *.js *.ts",
     "dev": "vite",
     "build": "tsc && vite build",
+    "dev:web": "vite --mode web",
+    "build:web": "tsc && tsc -p web && vite build --mode web",
     "preview": "vite preview",
     "install": "yarn update-disclaimer",
     "update-disclaimer": "yarn licenses list > public/DependencyLicenses.txt"
