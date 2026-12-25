@@ -243,7 +243,13 @@ test("the list of entries stays where it was", async () => {
   // 60 days with one entry each, two of them overlap
   await phone.import([
     ...Array.from({ length: 60 }, (_, i) =>
-      entry(String(i), `task ${i}.`, i * 24 + 5, 1),
+      // some take more lines than others
+      entry(
+        String(i),
+        `task ${i}.${i % 3 ? "" : " long".repeat(40)}`,
+        i * 24 + 5,
+        1,
+      ),
     ),
     entry("other", "at the same time", 40 * 24 + 5, 1),
   ]);
@@ -290,6 +296,14 @@ test("the list of entries stays where it was", async () => {
       }),
     )
     .toBe(true);
+  // and does not jump back there, also when it is scrolled without a touch
+  const top = await phone.page.evaluate(async () => {
+    const list = document.querySelector(".entries-page-entries")!;
+    list.scrollTop = 1000;
+    await new Promise((done) => setTimeout(done, 300));
+    return list.scrollTop;
+  });
+  expect(top).toBeLessThan(1200);
 });
 
 test("two devices edit different things about one entry", async () => {
