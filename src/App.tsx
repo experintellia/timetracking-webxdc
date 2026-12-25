@@ -29,7 +29,7 @@ function App() {
   return (
     <div className="flex h-full flex-col">
       <PersonSwitcher />
-      <div className="relative min-h-0 flex-1 overflow-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <Outlet />
       </div>
       <div className="btm-nav">
