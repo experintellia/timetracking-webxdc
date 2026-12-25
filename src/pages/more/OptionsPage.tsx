@@ -112,7 +112,7 @@ function LinkedAccounts() {
 
   const row = (id: string, text: string, button: string, link: boolean) => (
     <div key={id} className="flex items-center py-1">
-      <span className="grow">
+      <span className="min-w-0 grow break-words">
         {nameOf(id)} {text}
       </span>
       <button className="btn btn-sm" onClick={() => linkAccount(id, link)}>
@@ -138,7 +138,7 @@ function LinkedAccounts() {
       {others.length > 0 && (
         <div className="flex items-center py-1">
           <select
-            className="select select-bordered select-sm mr-2 grow py-0"
+            className="select select-bordered select-sm mr-2 min-w-0 grow py-0"
             aria-label="account"
             value={other}
             onChange={(ev) => setOther(ev.target.value)}

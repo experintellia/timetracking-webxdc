@@ -52,6 +52,58 @@ test("one person on two devices, another one in the same chat", async () => {
     ),
   );
   expect(canEdit).toBe(false);
+  await phone.click("Track");
+  await phone.click("Back to my own time");
+  await phone.sees(/meeting\s+0:00:\d\d/);
+  // someone else does not have the same projects
+  await phone.click("Statistics");
+  await phone.click("Projects");
+  await phone.click("website");
+  await phone.sees("All › website");
+  await phone.page.select("select", "dana@x");
+  await phone.sees("her task");
+  expect(await phone.text()).not.toContain("All ›");
+});
+
+test("very long names fit on the screen", async () => {
+  const long = "Rindfleischetikettierungsueberwachungsaufgabengesetz".repeat(2);
+  const phone = await chat.join("sam@x", long);
+  const other = await chat.join("dana@x", `${long} ${long}`);
+  await other.start("her task");
+  await phone.import([
+    entry("1", `${long}: ${long}`, 5, 2),
+    entry("2", long, 4, 2),
+  ]);
+  const fits = async () =>
+    expect(
+      await phone.page.evaluate(() =>
+        [...document.querySelectorAll("#root *")]
+          .filter((e) => !e.closest(".overflow-x-auto, svg"))
+          .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+          .map((e) => e.outerHTML.slice(0, 200)),
+      ),
+    ).toEqual([]);
+  await phone.start(long);
+  await phone.sees("since");
+  await fits();
+  await phone.click("Entries");
+  await phone.sees("to check");
+  await fits();
+  await phone.click("fix entry");
+  await phone.click("Edit entry");
+  await phone.sees("History");
+  await fits();
+  await phone.click("Statistics");
+  for (const section of ["Projects", "Days", "Calendar", "Whole year"])
+    await phone.click(section);
+  await fits();
+  await phone.click(long);
+  await phone.sees("Rename");
+  await fits();
+  await phone.click("More");
+  await phone.click("Options");
+  await phone.click("Advanced");
+  await fits();
 });
 
 test("both devices start a task while offline", async () => {

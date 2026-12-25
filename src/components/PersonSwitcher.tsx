@@ -11,7 +11,7 @@ export function PersonSwitcher() {
     <label className="flex shrink-0 items-center border-b border-[--chart-line] px-4 py-2">
       <span className="pr-3 text-sm text-[--chart-muted]">Showing</span>
       <select
-        className="select select-bordered select-sm grow py-0"
+        className="select select-bordered select-sm min-w-0 grow py-0"
         value={person}
         onChange={(ev) => setPerson(ev.target.value)}
       >

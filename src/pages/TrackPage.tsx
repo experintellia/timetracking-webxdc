@@ -18,13 +18,17 @@ const MAX_TASKS = 50;
 
 export function TrackPage() {
   const isMe = useStore((s) => s.isMe);
+  const me = useStore((s) => s.people[0]?.id ?? "");
+  const setPerson = useStore((s) => s.setPerson);
   const nameAfterwards = useStore((s) => s.nameAfterwards);
   if (!isMe) {
     return (
-      <p className="p-4">
-        You are looking at the times of someone else. Choose yourself at the top
-        to track your own time.
-      </p>
+      <div className="space-y-4 p-4">
+        <p>You are looking at the times of someone else.</p>
+        <button className="btn w-full" onClick={() => setPerson(me)}>
+          Back to my own time
+        </button>
+      </div>
     );
   }
   return nameAfterwards ? <NameAfterwards /> : <BigTimer />;
