@@ -141,7 +141,7 @@ export function Balance({
           : `${formatDuration(Math.abs(over))} ${over > 0 ? "over" : "under"} your goal`}{" "}
         of {goal} h per month
       </p>
-      <p className="opacity-70">
+      <p className="text-[--chart-muted]">
         {describePeriod(counted, "range")}, Monday to Friday, holidays too
       </p>
     </div>

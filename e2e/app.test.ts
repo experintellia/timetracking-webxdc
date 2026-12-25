@@ -225,6 +225,19 @@ test("adding an entry begins where the last one ended", async () => {
   expect(await phone.text()).not.toContain("no time");
 });
 
+test("a colon alone is not a task", async () => {
+  const phone = await chat.join("sam@x");
+  await phone.fill('input[aria-label="What are you working on?"]', ":");
+  await phone.page.keyboard.press("Enter");
+  await phone.sees("Start your first task");
+  await phone.start("real task");
+  await phone.click("Entries");
+  await phone.click("real task");
+  await phone.fill('input[name="label"]', " : ");
+  await phone.click("Save changes");
+  await phone.sees("A task needs a name.");
+});
+
 test("the list of entries stays where it was", async () => {
   const phone = await chat.join("sam@x");
   // 60 days with one entry each, two of them overlap

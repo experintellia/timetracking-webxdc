@@ -49,6 +49,8 @@ function Licenses() {
 
   return (
     <code
+      // so that it can be scrolled with the keyboard
+      tabIndex={0}
       className="mt-2 block overflow-x-hidden overflow-y-scroll rounded border-2 border-solid border-slate-300 p-2"
       style={{ maxHeight: "50vh", whiteSpace: "pre-line" }}
     >

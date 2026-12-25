@@ -320,12 +320,12 @@ export function StatisticsPage() {
       )}
 
       <div className="px-4 pb-6">
-        <div className="text-4xl font-bold">{formatDuration(numbers.ms)}</div>
-        <div className="text-sm opacity-70">{details}</div>
+        <h1 className="text-4xl font-bold">{formatDuration(numbers.ms)}</h1>
+        <div className="text-sm text-[--chart-muted]">{details}</div>
       </div>
 
       {numbers.ms === 0 ? (
-        <div className="flex flex-col items-center p-12 opacity-70">
+        <div className="flex flex-col items-center p-12 text-[--chart-muted]">
           <ChartPieIcon className="m-2 h-16 w-16" />
           <p>Once you track time here, you see where it went.</p>
         </div>

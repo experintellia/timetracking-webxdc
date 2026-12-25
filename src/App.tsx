@@ -29,10 +29,10 @@ function App() {
   return (
     <div className="flex h-full flex-col">
       <PersonSwitcher />
-      <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <Outlet />
-      </div>
-      <div className="btm-nav">
+      </main>
+      <nav className="btm-nav">
         <button
           className={location.pathname === "/" ? "active" : undefined}
           onClick={() => navigate("/")}
@@ -79,7 +79,7 @@ function App() {
             <span className="btm-nav-label">Debug</span>
           </button>
         )}
-      </div>
+      </nav>
     </div>
   );
 }

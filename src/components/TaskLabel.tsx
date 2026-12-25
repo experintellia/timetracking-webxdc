@@ -7,7 +7,7 @@ export function TaskLabel({ label }: { label: string }) {
   if (project === undefined) return <>{label}</>;
   return (
     <>
-      <span className="font-normal opacity-70">{project}:</span>
+      <span className="font-normal opacity-80">{project}:</span>
       {label.slice(project.length + 1)}
     </>
   );

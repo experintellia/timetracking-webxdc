@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { useState } from "react";
+import { cleanLabel } from "../core";
 import type { TaskEntry } from "../store";
 import { formatDuration, inputDateStringToDateTime } from "../util";
 import { LabelSuggestions } from "./LabelSuggestions";
@@ -74,7 +75,8 @@ export function EntryFields({
           <input
             type="text"
             {...register("label", {
-              validate: (label) => !!label.trim() || "A task needs a name.",
+              validate: (label) =>
+                !!cleanLabel(label) || "A task needs a name.",
               onChange: (ev) => setTypedLabel(ev.target.value),
             })}
             placeholder="project: task"

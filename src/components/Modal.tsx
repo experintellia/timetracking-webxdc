@@ -18,6 +18,7 @@ export function Modal({
     <Dialog
       open={true}
       onClose={onClose}
+      aria-label={title ? undefined : "Message"}
       initialFocus={titleRef}
       className="relative z-50"
     >

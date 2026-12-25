@@ -1,6 +1,7 @@
 import { StopIcon } from "@heroicons/react/24/outline";
 import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
+import { cleanLabel } from "../core";
 import { endEntry, nameTime, startDay, useStore } from "../store";
 import { useNow } from "../useNow";
 import { formatDuration } from "../util";
@@ -111,13 +112,16 @@ export function NameAfterwards() {
             onChange={(ev) => setLabel(ev.target.value)}
           />
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primary grow" disabled={!label.trim()}>
+            <button
+              className="btn btn-primary grow"
+              disabled={!cleanLabel(label)}
+            >
               Save
             </button>
             <button
               type="button"
               className="btn"
-              onClick={() => name(label.trim() || "Break", true)}
+              onClick={() => name(cleanLabel(label) || "Break", true)}
             >
               Break
             </button>
@@ -161,7 +165,7 @@ export function NameAfterwards() {
               }}
             />
             <span
-              className={`min-w-0 grow break-words ${e.is_break ? "opacity-70" : "font-medium"}`}
+              className={`min-w-0 grow break-words ${e.is_break ? "opacity-80" : "font-medium"}`}
             >
               {e.is_break ? e.label : <TaskLabel label={e.label} />}
               {e.is_break && e.label !== "Break" && " (break)"}
