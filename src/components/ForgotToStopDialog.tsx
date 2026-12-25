@@ -1,6 +1,6 @@
 import { Dialog } from "@headlessui/react";
 import { DateTime } from "luxon";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { endEntry, markEntryAsDeleted, type TaskEntry } from "../store";
 import { useNow } from "../useNow";
 import {
@@ -22,6 +22,9 @@ export function ForgotToStopDialog({
   onClose: () => void;
 }) {
   const now = useNow();
+  // Without this, the time field can be the first thing to get the focus, and
+  // iPhones then open their date picker on top of the dialog.
+  const title = useRef<HTMLHeadingElement>(null);
   const [typed, setTyped] = useState(
     dateTimeToInputDateString(DateTime.fromMillis(now)),
   );
@@ -39,12 +42,22 @@ export function ForgotToStopDialog({
   };
 
   return (
-    <Dialog open={true} onClose={onClose} className="relative z-50">
+    <Dialog
+      open={true}
+      onClose={onClose}
+      initialFocus={title}
+      className="relative z-50"
+    >
       <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
       <div className="fixed inset-0 overflow-y-auto">
         <div className="flex min-h-full items-center justify-center p-4">
           <Dialog.Panel className="w-full max-w-sm space-y-3 rounded bg-white p-4 dark:bg-stone-800">
-            <Dialog.Title as="h3" className="text-lg font-bold">
+            <Dialog.Title
+              as="h3"
+              ref={title}
+              tabIndex={-1}
+              className="text-lg font-bold outline-none"
+            >
               When did you stop?
             </Dialog.Title>
             <p className="break-words text-sm">
