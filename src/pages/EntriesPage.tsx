@@ -31,7 +31,7 @@ import { useNow } from "../useNow";
 import { formatDuration } from "../util";
 import { describeIssue, issuesByEntry, labelLookup } from "../issues";
 import { FixDialog } from "../components/FixDialog";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useNavigationType } from "react-router-dom";
 
 enum EntryType {
   Daymarker,
@@ -40,8 +40,18 @@ enum EntryType {
 
 type Daymarker = { id: string; type: EntryType.Daymarker; ts: number };
 
+/** How the list was left, for the way back from an entry. */
+type Place = { time: number; onlyIssues: boolean; showDeleted: boolean };
+let lastPlace: Place | undefined;
+
+/** Height of a day heading, which covers the top of the list. */
+const HEADING = 36;
+
 export function EntriesPage() {
   const navigate = useNavigate();
+  // tapping the tab starts at the newest entry instead
+  const isWayBack = useNavigationType() === "POP";
+  const [back] = useState(() => (isWayBack ? lastPlace : undefined));
   const colorOf = useProjectColor();
   const work = useStore((store) => store.work);
   const dayTotals = useMemo(() => perDay(work), [work]);
@@ -56,10 +66,10 @@ export function EntriesPage() {
     fixing !== null && issuesOf.has(fixing)
       ? raw_entries.find((e) => e.id === fixing)
       : undefined;
-  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [onlyIssues, setOnlyIssues] = useState(back?.onlyIssues ?? false);
   // when the last one is fixed, show everything again
   const filterIssues = onlyIssues && issues.length > 0;
-  const [showDeleted, setShowDeleted] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(back?.showDeleted ?? false);
   const [showBreaks, setShowBreaks] = useState(
     localStorage.getItem("showBreaks") !== "false",
   );
@@ -114,8 +124,9 @@ export function EntriesPage() {
   const rowVirtualizer = useVirtualizer({
     count: entries.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: (index) => (isSticky(index) ? 36 : 85),
+    estimateSize: (index) => (isSticky(index) ? HEADING : 85),
     overscan: 5,
+    scrollPaddingStart: HEADING,
     getItemKey: (index) => entries[index].id,
     rangeExtractor: useCallback(
       (range: Range) => {
@@ -135,12 +146,50 @@ export function EntriesPage() {
     ),
   });
 
-  // start at end of list
+  /** Shows the entries from this time on. Without a time, the newest ones. */
+  const goTo = (time?: number) => {
+    if (!entries.length) return;
+    const index =
+      time === undefined
+        ? -1
+        : entries.findIndex(
+            (e) => e.type === EntryType.TaskEntry && e.start >= time,
+          );
+    if (index < 0) rowVirtualizer.scrollToIndex(entries.length - 1);
+    else rowVirtualizer.scrollToIndex(index, { align: "start" });
+  };
+
+  // when the first entry on the screen started
+  const firstTime = useRef(back?.time);
+  const updateFirstTime = () => {
+    const top = parentRef.current?.scrollTop;
+    if (top === undefined || !entries.length) return;
+    const index =
+      rowVirtualizer.getVirtualItemForOffset(top + HEADING)?.index ?? 0;
+    const entry = entries
+      .slice(index, index + 2)
+      .find((e) => e.type === EntryType.TaskEntry);
+    if (entry?.type === EntryType.TaskEntry) firstTime.current = entry.start;
+  };
+
+  useEffect(() => goTo(back?.time), []);
+  // other entries are shown now, but still from the same time
+  const isFirst = useRef(true);
   useEffect(() => {
-    if (entries.length) {
-      rowVirtualizer.scrollToIndex(entries.length - 1);
-    }
-  }, []);
+    if (!isFirst.current) goTo(firstTime.current);
+    isFirst.current = false;
+    // a short list does not scroll, so nothing else would notice what is on top
+    updateFirstTime();
+  }, [filterIssues, showDeleted, showBreaks]);
+
+  const shown = useRef({ onlyIssues, showDeleted });
+  shown.current = { onlyIssues, showDeleted };
+  useEffect(
+    () => () => {
+      lastPlace = { ...shown.current, time: firstTime.current ?? Date.now() };
+    },
+    [],
+  );
 
   const [contextMenuShown, setContextMenuShown] = useState(false);
 
@@ -247,6 +296,7 @@ export function EntriesPage() {
       </div>
       <div
         ref={parentRef}
+        onScroll={updateFirstTime}
         className="h-full w-full flex-grow overflow-auto overscroll-auto entries-page-entries"
       >
         {entries.length === 0 && (

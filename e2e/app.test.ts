@@ -173,6 +173,47 @@ test("adding an entry begins where the last one ended", async () => {
   expect(await phone.text()).not.toContain("no time");
 });
 
+test("the list of entries stays where it was", async () => {
+  const phone = await chat.join("sam@x");
+  // 60 days with one entry each, two of them overlap
+  await phone.import([
+    ...Array.from({ length: 60 }, (_, i) =>
+      entry(String(i), `task ${i}.`, i * 24 + 5, 1),
+    ),
+    entry("other", "at the same time", 40 * 24 + 5, 1),
+  ]);
+  const first = () =>
+    phone.page.evaluate(() => {
+      const list = document.querySelector(".entries-page-entries")!;
+      const top = list.getBoundingClientRect().top + 40;
+      return [...list.querySelectorAll(".entries-page-entry")]
+        .map((e) => ({
+          at: e.getBoundingClientRect().bottom,
+          text: e.textContent!,
+        }))
+        .filter(({ at }) => at > top)
+        .sort((a, b) => a.at - b.at)[0]!.text;
+    });
+  await phone.click("Entries");
+  await phone.sees("task 0.");
+  await phone.click("1 thing to check");
+  await phone.sees("Show all entries");
+  await phone.click("1 thing to check");
+  // around the ones to check, not at the very first or last entry
+  await phone.sees("task 39.");
+  await phone.sees("at the same time");
+  const before = await first();
+  await phone.click("task 39.");
+  await phone.sees("Edit entry");
+  await phone.click("Back");
+  await phone.sees("task 39.");
+  await expect.poll(first).toBe(before);
+  // the tab goes to the newest one
+  await phone.click("Track");
+  await phone.click("Entries");
+  await phone.sees("task 0.");
+});
+
 test("two devices edit different things about one entry", async () => {
   const phone = await chat.join("sam@x");
   const laptop = await chat.join("sam@x");
