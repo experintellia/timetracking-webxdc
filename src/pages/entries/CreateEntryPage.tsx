@@ -10,27 +10,16 @@ import {
   type EntryValues,
 } from "../../components/EntryFields";
 import { Page } from "../../components/Page";
+import { lastFreeTime } from "../../entryMaths";
 import { createEntry, useStore } from "../../store";
 import { dateTimeToInputDateString } from "../../util";
-
-const HOUR = 3_600_000;
 
 const toInput = (time: number) =>
   dateTimeToInputDateString(DateTime.fromMillis(time));
 
-/** The time since the last entry of today, or else the last hour. */
 function suggestTimes(): Pick<EntryValues, "start" | "end"> {
-  const now = Date.now();
-  const midnight = DateTime.fromMillis(now).startOf("day").toMillis();
-  const lastEnd = Math.max(
-    ...useStore
-      .getState()
-      .entries.filter((e) => !e.deleted && e.end !== undefined && e.end <= now)
-      .map((e) => e.end!),
-    0,
-  );
-  const start = lastEnd >= midnight ? lastEnd : now - HOUR;
-  return { start: toInput(start), end: toInput(now) };
+  const { start, end } = lastFreeTime(useStore.getState().entries, Date.now());
+  return { start: toInput(start), end: toInput(end) };
 }
 
 export function CreateEntryPage() {
