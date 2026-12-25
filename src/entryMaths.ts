@@ -56,3 +56,28 @@ export function getMonthsOfEntry({ start, end }: TaskEntry): Month[] {
     ? [first]
     : [first, last];
 }
+
+const MINUTE = 60_000;
+
+/**
+ * The latest time today that has no entry yet, for adding a forgotten one. It
+ * ends now, or at the start of what was tracked since. Before the first entry
+ * of the day it is one hour.
+ */
+export function lastFreeTime(
+  entries: TaskEntry[],
+  now: number,
+): { start: number; end: number } {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const endOf = (entry: TaskEntry) => Math.min(entry.end ?? now, now);
+  const today = entries
+    .filter((e) => !e.deleted && e.start < now && endOf(e) >= midnight)
+    .sort((a, b) => endOf(b) - endOf(a));
+  let end = now;
+  for (const entry of today) {
+    // the fields know no seconds, so less than a minute is not a gap
+    if (end - endOf(entry) >= MINUTE) return { start: endOf(entry), end };
+    end = Math.min(end, entry.start);
+  }
+  return { start: end - 60 * MINUTE, end };
+}
