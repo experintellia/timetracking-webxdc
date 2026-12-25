@@ -160,7 +160,7 @@ test("it opens without internet", async () => {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  await page.close();
+  await closeWhenSaved(page, "on the train");
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/time/`;
   server.close();
   server.closeAllConnections();
@@ -185,7 +185,7 @@ test("a new version shows up the second time it is opened", async () => {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  await page.close();
+  await closeWhenSaved(page, "before the update");
 
   const change = async (file: string, from: RegExp, to: string) => {
     const name = path.join(site, file);
