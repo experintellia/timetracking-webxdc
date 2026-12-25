@@ -60,10 +60,16 @@ let queue: Promise<unknown> = Promise.resolve();
 
 async function store(update: object) {
   try {
-    const updates = (await database)
-      .transaction("updates", "readwrite")
-      .objectStore("updates");
-    const serial = Number(await settled(updates.add(update)));
+    const transaction = (await database).transaction("updates", "readwrite");
+    // Only then is it stored. A full disk can still show up after `add` is done.
+    const stored = new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+    });
+    const added = settled(transaction.objectStore("updates").add(update));
+    // do not wait for more, the tab may be closed any moment
+    transaction.commit?.();
+    const [serial] = await Promise.all([added.then(Number), stored]);
     listener?.({ payload: undefined, ...update, serial, max_serial: serial });
   } catch (error) {
     console.error("could not save", error);
