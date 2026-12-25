@@ -76,8 +76,7 @@ export function Calendar({
   };
 
   return (
-    <div className="chart px-3 py-2">
-      <h2 className="font-medium">Calendar</h2>
+    <div className="chart">
       {!single && (
         <div className="ml-10 flex text-xs">
           {days.map(({ from }) => (

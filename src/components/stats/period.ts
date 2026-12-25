@@ -88,6 +88,46 @@ export function barUnit(choice: Choice, { from, to }: Period): Unit {
   return days <= 3 * 366 ? "month" : "year";
 }
 
+const unitNames: Partial<Record<Unit, string>> = {
+  day: "Days",
+  week: "Weeks",
+  month: "Months",
+  quarter: "Quarters",
+  year: "Years",
+};
+/** What the bars are, as a heading. */
+export const nameOfBars = (unit: Unit) => unitNames[unit] ?? "Over time";
+
+/** Which bar is the longest one, for example "most on Wednesday". */
+export function describeMost(
+  bars: Period[],
+  times: number[],
+  unit: Unit,
+): string {
+  const most = bars[times.indexOf(Math.max(...times))];
+  if (!most) return "";
+  if (unit === "day")
+    return `most on ${format(
+      most.from,
+      bars.length <= 7
+        ? { weekday: "long" }
+        : { weekday: "short", day: "numeric", month: "short" },
+    )}`;
+  if (unit === "week") return `most in week ${weekOf(dayOf(most.from)).week}`;
+  return `most in ${describePeriod(most, unit)}`;
+}
+
+/** Between which hours most work happened, for example "9:00 to 17:00". Hours
+ * with little work do not count, or one late evening would change it. */
+export function describeHours(hours: number[]): string {
+  const enough = Math.max(...hours) / 4;
+  if (!enough) return "";
+  const first = hours.findIndex((ms) => ms >= enough);
+  let last = hours.length - 1;
+  while (hours[last] < enough) last--;
+  return `${first}:00 to ${last + 1}:00`;
+}
+
 /** The whole time from the first entry to today. */
 export const everything = (first: number, now: number): Period => ({
   from: periodOf("day", Math.min(first, now)).from,

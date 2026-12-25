@@ -28,7 +28,7 @@ export function Pie({
   return (
     <svg
       viewBox="0 0 100 100"
-      className="chart mx-auto my-2 w-1/2 max-w-xs"
+      className="chart w-32 shrink-0"
       role="group"
       aria-label="Share of each project"
     >
