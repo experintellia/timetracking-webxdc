@@ -162,6 +162,7 @@ html {
 
 .btn {
   text-transform: none;
+  line-height: 1.2;
 }
 
 .btn-danger {

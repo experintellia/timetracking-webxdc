@@ -127,6 +127,13 @@ export function StatisticsPage() {
     setSelectedBar(null);
     setSelectedSlice(null);
   }, [project, from, to]);
+  // someone else has other projects
+  const person = useStore((s) => s.person);
+  const lastPerson = useRef(person);
+  useEffect(() => {
+    if (person !== lastPerson.current && project) change({ project: null });
+    lastPerson.current = person;
+  }, [person]);
   const [renaming, setRenaming] = useState(false);
   // opening something starts at its top, not where the button was
   const top = useRef<HTMLDivElement>(null);
@@ -268,8 +275,8 @@ export function StatisticsPage() {
       </div>
 
       {project && (
-        <nav aria-label="project" className="flex px-4 pb-1 text-sm">
-          <div className="grow">
+        <nav aria-label="project" className="flex gap-3 px-4 pb-1 text-sm">
+          <div className="min-w-0 grow break-words">
             <button
               className="underline"
               onClick={() => change({ project: null }, false)}
