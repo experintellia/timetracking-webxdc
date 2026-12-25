@@ -1,4 +1,11 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -144,4 +151,57 @@ test("a backup is downloaded and can be imported", async () => {
     await readFile(path.join(downloads, backup!), "utf8"),
   );
   expect(content).toMatchObject([{ label: "from a backup", start }]);
+});
+
+test("it opens without internet", async () => {
+  let page = await open();
+  await start(page, "on the train");
+  await sees(page, /on the train\s+0:00:\d\d/);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await closeWhenSaved(page, "on the train");
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/time/`;
+  server.close();
+  server.closeAllConnections();
+  await expect(fetch(url)).rejects.toThrow();
+
+  page = await browser.newPage();
+  await page.goto(url);
+  await sees(page, /on the train\s+0:00:\d\d/);
+});
+
+test("a new version shows up the second time it is opened", async () => {
+  const site = path.join(downloads, "site");
+  await cp(path.resolve(import.meta.dirname, "../dist-web"), site, {
+    recursive: true,
+  });
+  server.close();
+  server = await serve(site, "/time/");
+
+  let page = await open();
+  await start(page, "before the update");
+  await sees(page, /before the update\s+0:00:\d\d/);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await closeWhenSaved(page, "before the update");
+
+  const change = async (file: string, from: RegExp, to: string) => {
+    const name = path.join(site, file);
+    const old = await readFile(name, "utf8");
+    expect(old).toMatch(from);
+    await writeFile(name, old.replace(from, to));
+  };
+  await change("index.html", /<title>/, "<title>New ");
+  await change("sw.js", /"timetracking-" \+ "\w+"/, '"timetracking-new"');
+
+  page = await open();
+  await expect
+    .poll(() => page.evaluate(() => caches.keys()), { timeout: 5000 })
+    .toEqual(["timetracking-new"]);
+  await page.close();
+  page = await open();
+  expect(await page.title()).toBe("New TimeTracking");
+  await sees(page, /before the update\s+0:00:\d\d/);
 });
