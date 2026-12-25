@@ -1,5 +1,6 @@
-import type { Period, Unit } from "../../core";
+import type { Period, Slice, Unit } from "../../core";
 import { formatDuration } from "../../util";
+import { colorOf } from "./Pie";
 import { describeBar, describePeriod } from "./period";
 
 const HOUR = 3_600_000;
@@ -28,12 +29,20 @@ export function barLabels(bars: Period[], unit: Unit): string[] {
 export function Bars({
   bars,
   times,
+  stacks,
+  slices,
+  selectedSlice,
   unit,
   selected,
   onSelect,
 }: {
   bars: Period[];
   times: number[];
+  /** the times of each slice */
+  stacks: number[][];
+  slices: Slice[];
+  /** the others are paler then */
+  selectedSlice: number | null;
   unit: Unit;
   selected: number | null;
   onSelect: (index: number | null) => void;
@@ -65,14 +74,28 @@ export function Bars({
             onClick={() => onSelect(selected === i ? null : i)}
           >
             <span
-              className="block w-full max-w-[24px] rounded-t bg-[--chart-1]"
+              className="flex w-full max-w-[24px] flex-col-reverse overflow-hidden rounded-t"
               style={{
                 height: `${(times[i] / HOUR / top) * 100}%`,
                 minHeight: times[i] > 0 ? 2 : 0,
                 marginInline: 1,
                 opacity: selected === null || selected === i ? 1 : 0.4,
               }}
-            />
+            >
+              {slices.map(({ color }, s) => (
+                <span
+                  key={s}
+                  className="shrink-0 border-t border-[--chart-surface] last:border-t-0"
+                  style={{
+                    height: `${(stacks[s][i] / times[i]) * 100}%`,
+                    display: stacks[s][i] > 0 ? undefined : "none",
+                    background: colorOf(color),
+                    opacity:
+                      selectedSlice === null || selectedSlice === s ? 1 : 0.25,
+                  }}
+                />
+              ))}
+            </span>
           </button>
         ))}
       </div>
@@ -89,6 +112,31 @@ export function Bars({
           </span>
         ))}
       </div>
+      {/* the names, and the time of each one in the chosen bar */}
+      {(slices.length > 1 || selected !== null) && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-3 text-sm">
+          {slices.map(
+            ({ name, color }, s) =>
+              (selected === null || stacks[s][selected] > 0) && (
+                <li key={s} className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: colorOf(color) }}
+                  />
+                  <span className="min-w-0 break-words">
+                    {name}
+                    {selected !== null && (
+                      <span className="text-[--chart-muted]">
+                        {" "}
+                        {formatDuration(stacks[s][selected])}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ),
+          )}
+        </ul>
+      )}
     </div>
   );
 }

@@ -122,15 +122,17 @@ export function describeMost(
   return `most in ${describePeriod(most, unit)}`;
 }
 
-/** Between which hours most work happened, for example "9:00 to 17:00". Hours
- * with little work do not count, or one late evening would change it. */
+/** Between which hours most work happened, for example "9:00 to 17:00": the
+ * shortest time with four fifths of it, so that a late evening does not count. */
 export function describeHours(hours: number[]): string {
-  const enough = Math.max(...hours) / 4;
-  if (!enough) return "";
-  const first = hours.findIndex((ms) => ms >= enough);
-  let last = hours.length - 1;
-  while (hours[last] < enough) last--;
-  return `${first}:00 to ${last + 1}:00`;
+  const total = hours.reduce((sum, ms) => sum + ms, 0);
+  if (!total) return "";
+  for (let length = 1; ; length++)
+    for (let first = 0; first + length <= hours.length; first++) {
+      const inside = hours.slice(first, first + length);
+      if (inside.reduce((sum, ms) => sum + ms, 0) >= total * 0.8)
+        return `${first}:00 to ${first + length}:00`;
+    }
 }
 
 /** The whole time from the first entry to today. */
