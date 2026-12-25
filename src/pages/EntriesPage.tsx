@@ -179,8 +179,7 @@ export function EntriesPage() {
     if (!isFirst.current) goTo(firstTime.current);
     isFirst.current = false;
     // a short list does not scroll, so nothing else would notice what is on top
-    const frame = requestAnimationFrame(updateFirstTime);
-    return () => cancelAnimationFrame(frame);
+    updateFirstTime();
   }, [filterIssues, showDeleted, showBreaks]);
 
   const shown = useRef({ onlyIssues, showDeleted });
