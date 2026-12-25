@@ -45,7 +45,13 @@ test("one person on two devices, another one in the same chat", async () => {
   await phone.page.select("select", "dana@x");
   await phone.click("Entries");
   await phone.sees("her task");
-  expect(await phone.text()).not.toMatch(/delete/i);
+  // looking at someone else's entries does not change them
+  const canEdit = await phone.page.evaluate(() =>
+    [...document.querySelectorAll("button")].some(
+      (b) => b.textContent!.includes("her task") && !b.disabled,
+    ),
+  );
+  expect(canEdit).toBe(false);
 });
 
 test("both devices start a task while offline", async () => {
@@ -129,16 +135,17 @@ test("deleting, restoring and editing an entry", async () => {
   const laptop = await chat.join("sam@x");
   await phone.import([entry("a/b: 100%", "odd id", 5, 1)]);
   await phone.click("Entries");
-  await phone.click("delete entry");
-  await phone.click("Delete Entry");
+  await phone.click("odd id");
+  await phone.click("Delete");
+  await phone.click("Confirm");
   await laptop.click("Entries");
   await laptop.sees("No Entries yet");
   await laptop.click("menu");
   await laptop.click("Show Deleted");
-  await laptop.click("restore entry");
-  await phone.sees("odd id");
-
-  await phone.click("edit entry");
+  await laptop.click("odd id");
+  await laptop.click("Restore");
+  await phone.click("Entries");
+  await phone.click("odd id");
   await phone.fill('input[name="label"]', "better: name");
   await phone.click("Save Changes");
   await phone.sees('renamed to "better: name"');
@@ -150,9 +157,9 @@ test("two devices edit different things about one entry", async () => {
   const laptop = await chat.join("sam@x");
   await phone.import([entry("1", "old name", 5, 1)]);
   await laptop.click("Entries");
-  await laptop.click("edit entry");
+  await laptop.click("old name");
   await phone.click("Entries");
-  await phone.click("edit entry");
+  await phone.click("old name");
   await phone.fill('input[name="label"]', "new name");
   await phone.click("Save Changes");
   await laptop.sees('renamed to "new name"');

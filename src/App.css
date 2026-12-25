@@ -14,6 +14,19 @@
   position: relative;
   flex-shrink: 0;
   height: calc(4rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--chart-line);
+}
+
+#root .btm-nav > button {
+  border: 0;
+  background: none;
+  color: var(--chart-muted);
+  font-size: 0.8125rem;
+}
+
+#root .btm-nav > .active {
+  color: var(--active);
+  font-weight: 700;
 }
 
 /* the keyboard covers the home bar of the phone */
@@ -33,6 +46,7 @@
 
 html {
   overscroll-behavior: none;
+  --rounded-btn: 0.8rem;
 }
 
 .basic-btn {
@@ -40,7 +54,7 @@ html {
 }
 
 .entries-page-entry {
-  border-top: 1px solid rgba(129, 129, 129, 0.207);
+  border-top: 1px solid var(--chart-line);
 }
 
 .entries-page-entry-btn {
@@ -91,7 +105,7 @@ html {
 
 /* Colors of the charts. Text never uses them, only the marks do. The order of the
    first eight keeps neighbours apart for people with color blindness. */
-.chart {
+html {
   --chart-1: #257de0;
   --chart-2: #f47230;
   --chart-3: #00b894;
@@ -111,10 +125,22 @@ html {
   --chart-track: #cce3fd;
   --chart-muted: #666666;
   --chart-surface: #ffffff;
+
+  /* the same colours, dark enough for white text on them */
+  --area-1: #1b62c4;
+  --area-2: #b84a12;
+  --area-3: #00785a;
+  --area-4: #8a5d00;
+  --area-5: #b8326f;
+  --area-6: #0b7418;
+  --area-7: #5f41d3;
+  --area-8: #c22f31;
+  --area-rest: #56606b;
+  --active: #1f62c9;
 }
 
 @media (prefers-color-scheme: dark) {
-  .chart {
+  html {
     --chart-1: #338ced;
     --chart-2: #e76624;
     --chart-3: #00a888;
@@ -134,5 +160,20 @@ html {
     --chart-track: #0e3d7e;
     --chart-muted: #a8a8a8;
     --chart-surface: #1d232a;
+
+    --area-1: #17498f;
+    --area-2: #8a3509;
+    --area-3: #005a44;
+    --area-4: #694700;
+    --area-5: #8a2453;
+    --area-6: #07560f;
+    --area-7: #4830a3;
+    --area-8: #92201f;
+    --area-rest: #3d454e;
+    --active: #6aa5ff;
   }
+}
+
+.btn {
+  text-transform: none;
 }

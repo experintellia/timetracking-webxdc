@@ -207,26 +207,48 @@ export type Slice = {
   color: number;
 };
 
+/** How many colours there are for projects. */
+const COLORS = 8;
+
 /**
- * The biggest items as slices and one for the rest. `everything` are the same
- * items over all time. They decide the colours, so that a project looks the same
- * in every period, unless a bigger one already has its colour.
+ * A colour for everything directly below a project, by its path. They are given
+ * out in the order of first use and not by size, so that a project keeps its
+ * colour while others grow. With more than eight, colours repeat.
+ */
+export function colorsOf(work: Work[], project = ""): Map<string, number> {
+  const depth = project === "" ? 0 : levels(project).length;
+  const first = new Map<string, number>();
+  for (const { label, start } of work) {
+    if (!isIn(label, project)) continue;
+    const path = levels(label)[depth] ?? project;
+    first.set(path, Math.min(start, first.get(path) ?? Infinity));
+  }
+  return new Map(
+    [...first]
+      .sort(([a, s], [b, t]) => s - t || (a < b ? -1 : 1))
+      .map(([path], i) => [path, i % COLORS]),
+  );
+}
+
+/**
+ * The biggest items as slices and one for the rest. No two of them look the
+ * same: if they have the same colour, the smaller one gets a free one.
  */
 export function slices(
   items: ProjectTime[],
-  everything: ProjectTime[],
-  max = 7,
+  wanted: Map<string, number>,
+  max = COLORS - 1,
 ): Slice[] {
   const byTime = [...items].sort((a, b) => b.ms - a.ms);
   // a rest of one item can just as well be shown itself
   const shown = byTime.slice(0, byTime.length === max + 1 ? max + 1 : max);
-  const rank = new Map(everything.map((item, i) => [item.path, i]));
-  const wanted = (path: string) => rank.get(path) ?? Infinity;
 
   const colors = new Map<string, number>();
   const free = new Set(Array.from({ length: max + 1 }, (_, i) => i));
-  for (const { path } of shown)
-    if (free.delete(wanted(path))) colors.set(path, wanted(path));
+  for (const { path } of shown) {
+    const color = wanted.get(path);
+    if (color !== undefined && free.delete(color)) colors.set(path, color);
+  }
   for (const { path } of shown)
     if (!colors.has(path)) {
       const [color] = free;
