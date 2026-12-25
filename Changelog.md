@@ -30,8 +30,14 @@
 - A break or task that you add while a timer runs interrupts the timer, instead of making it look forgotten
 - Faster with many entries: the screens are worked out once per change instead of several times
 - Works on phones with an older browser engine (Chrome 89 or newer)
+- New look: the top of Track has the colour of the running project, and every project has the same colour everywhere
+- Statistics are folded up at first, and what you open stays open next time. The bars show the projects in their colours.
+- Swipe left or right in the statistics for the next or last week, month or year
+- Tap an entry to edit, delete or restore it. Going back, the list is where you left it.
+- Adding an entry suggests the time since the last one
+- A website version for one browser, which also opens without internet
+- fix: on iPhones, "Forgot to stop?" opened the date picker by itself, and the keyboard covered or moved parts of the app
 - fix: an entry could be saved without a name
-- fix: "Take over from start" tried to save the entry
 - fix: entries from the bot import with a slash in their name could not be opened
 - fix: exporting a single month gave running or month-crossing entries a wrong start or end
 - fix: wrong or missing weeks around New Year in the statistics
